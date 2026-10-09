@@ -17,9 +17,9 @@ import FormField from "../../components/ui/FormField";
 import Select from "../../components/ui/Select";
 import AsyncSearchCombobox from "../../components/ui/AsyncSearchCombobox";
 import PaginationBar from "../../components/ui/PaginationBar";
+import LoadingLine from "../../components/ui/LoadingLine";
 import Stat from "../../components/ui/Stat";
 import Table, { type Column } from "../../components/ui/Table";
-import Skeleton from "../../components/ui/Skeleton";
 import { cn } from "../../lib/cn";
 
 function netReceivedKg(order: JobWorkOrder): number {
@@ -228,11 +228,7 @@ export default function JobWorkListPage() {
           </div>
 
           {loading ? (
-            <div className="space-y-3" aria-busy="true">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full rounded-xl" />
-              ))}
-            </div>
+            <LoadingLine />
           ) : rows.length === 0 ? (
             <EmptyState
               icon={<Briefcase className="h-8 w-8" />}

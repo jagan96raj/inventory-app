@@ -13,6 +13,7 @@ import OperationPageHeader from "../OperationPageHeader";
 import Button from "../ui/Button";
 import VoidConfirmDialog from "../ui/VoidConfirmDialog";
 import PaginationBar from "../ui/PaginationBar";
+import LoadingLine from "../ui/LoadingLine";
 import { VoidPill } from "../ui/StatusPill";
 import { toast } from "../ui/Toaster";
 
@@ -149,7 +150,7 @@ export default function OperationHistoryPage<T extends OperationHistoryRecord>({
 
       <div className="card card--plain">
         {loading ? (
-          <p className="hint">Loading…</p>
+          <LoadingLine className="py-4" />
         ) : rows.length === 0 ? (
           <div className="empty-state">
             <p>{emptyMessage}</p>

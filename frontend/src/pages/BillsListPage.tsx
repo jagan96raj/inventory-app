@@ -35,6 +35,7 @@ import Select from "../components/ui/Select";
 import FormField from "../components/ui/FormField";
 import { Card, CardBody, CardHeader } from "../components/ui/Card";
 import Table, { type Column } from "../components/ui/Table";
+import LoadingLine from "../components/ui/LoadingLine";
 import Badge from "../components/ui/Badge";
 import { PaymentPill } from "../components/ui/StatusPill";
 import EmptyState from "../components/ui/EmptyState";
@@ -625,11 +626,9 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
         ) : (
           <>
             <div className="space-y-5 lg:hidden">
-              {loading
-                ? Array.from({ length: 4 }).map((_, i) => (
-                    <Card key={i} className="h-36 animate-pulse border-line/80 bg-surface-muted/50" />
-                  ))
-                : billsByDate.map(({ date, bills: dayBills }) => {
+              {loading ? (
+                <LoadingLine />
+              ) : billsByDate.map(({ date, bills: dayBills }) => {
                     const label = date === "unknown" ? "No bill date" : formatDate(date);
                     return (
                       <section key={date} className="space-y-3" aria-labelledby={`bills-date-m-${date}`}>

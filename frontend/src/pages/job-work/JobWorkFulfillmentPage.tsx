@@ -22,7 +22,7 @@ import Button from "../../components/ui/Button";
 import SegmentedControl from "../../components/ui/SegmentedControl";
 import EmptyState from "../../components/ui/EmptyState";
 import PaginationBar from "../../components/ui/PaginationBar";
-import Skeleton from "../../components/ui/Skeleton";
+import LoadingLine from "../../components/ui/LoadingLine";
 import VoidConfirmDialog from "../../components/ui/VoidConfirmDialog";
 import { formatDate } from "../../lib/format";
 import {
@@ -387,10 +387,7 @@ export default function JobWorkFulfillmentPage() {
       </div>
 
       {loading ? (
-        <div className="space-y-4">
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-40 w-full" />
-        </div>
+        <LoadingLine />
       ) : orders.length === 0 ? (
         <EmptyState
           icon={<PackagePlus className="h-6 w-6" />}

@@ -1,8 +1,15 @@
 # Manual test plan
 
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
-**Last updated:** 26 Sep 2026 — covers Spec v5.4 through **v17.3.31**; backend v12.21 + v12.22  
+**Last updated:** 9 Oct 2026 — covers Spec v5.4 through **v17.3.32**; backend v12.21 + v12.22  
 **Full spec:** `REQUIREMENTS.md` · Desktop: `inventory-app-SPEC.md.txt` · Local: `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt` · Repo: `inventory-app-SPEC.md.txt`
+
+## v17.3.32 — Fulfillment layout + loading line (UI only)
+
+1. Open a list (fulfillment, bills, payments) before data arrives: a short line rotates through “Data incoming”, “Weighing the books”, and “Pulling the ledger”. Save buttons that already show a spinner still do.
+2. Fulfillment lines, desktop and phone: **Product · Brand · Bag type** on one row. Ordered, fulfilled, remaining, status, and actions unchanged.
+3. Sales bill header: **Billed from {location}** is bold, larger, and directly above the customer name. The two lines share a left edge.
+4. Open Deliver on a sales line: location name is above **Product · Brand · Bag type**. Bill number is in the header only. Quantity, date, and Save stay on the side. Saving still delivers the same quantities.
 
 ## v17.3.31 — Idle logout persistence + 300 kg processing allowance
 

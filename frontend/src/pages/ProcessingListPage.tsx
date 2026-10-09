@@ -10,8 +10,8 @@ import FormField from "../components/ui/FormField";
 import AsyncSearchCombobox from "../components/ui/AsyncSearchCombobox";
 import { Card, CardBody, CardHeader } from "../components/ui/Card";
 import EmptyState from "../components/ui/EmptyState";
+import LoadingLine from "../components/ui/LoadingLine";
 import PaginationBar from "../components/ui/PaginationBar";
-import Skeleton from "../components/ui/Skeleton";
 import Badge from "../components/ui/Badge";
 import Modal from "../components/ui/Modal";
 import { formatDateTime } from "../lib/format";
@@ -173,11 +173,7 @@ export default function ProcessingListPage() {
         />
         <CardBody>
           {loading ? (
-            <div className="space-y-3" aria-busy="true">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-14 w-full rounded-xl" />
-              ))}
-            </div>
+            <LoadingLine />
           ) : openJobs.length === 0 ? (
             <EmptyState
               icon={<Cog className="h-8 w-8" />}

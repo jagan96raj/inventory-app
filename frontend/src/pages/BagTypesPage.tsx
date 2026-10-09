@@ -21,7 +21,7 @@ import Banner from "../components/ui/Banner";
 import EmptyState from "../components/ui/EmptyState";
 import VoidConfirmDialog from "../components/ui/VoidConfirmDialog";
 import Modal from "../components/ui/Modal";
-import Skeleton from "../components/ui/Skeleton";
+import LoadingLine from "../components/ui/LoadingLine";
 import PaginationBar from "../components/ui/PaginationBar";
 import { toast } from "../components/ui/Toaster";
 import { useSubmitGuard } from "../hooks/useSubmitGuard";
@@ -242,10 +242,8 @@ export default function BagTypesPage() {
           subtitle="Weight and bagged/loose setting are fixed after creation."
         />
         {loading ? (
-          <CardBody className="space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full rounded-xl" />
-            ))}
+          <CardBody>
+            <LoadingLine />
           </CardBody>
         ) : total === 0 ? (
           <CardBody>

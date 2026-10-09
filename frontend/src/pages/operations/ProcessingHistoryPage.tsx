@@ -13,7 +13,7 @@ import Badge from "../../components/ui/Badge";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
 import PaginationBar from "../../components/ui/PaginationBar";
-import Skeleton from "../../components/ui/Skeleton";
+import LoadingLine from "../../components/ui/LoadingLine";
 import { cn } from "../../lib/cn";
 import { formatDateTime, formatQtyKg } from "../../lib/format";
 import { totalOutputKg } from "../../lib/processingSummary";
@@ -71,11 +71,7 @@ export default function ProcessingHistoryPage() {
         />
         <CardBody>
           {loading ? (
-            <div className="space-y-3" aria-busy="true">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-14 w-full rounded-xl" />
-              ))}
-            </div>
+            <LoadingLine />
           ) : rows.length === 0 ? (
             <EmptyState
               icon={<Cog className="h-8 w-8" />}

@@ -4,7 +4,7 @@ import Button from "../ui/Button";
 import CustomerDetailLink from "../CustomerDetailLink";
 import EmptyState from "../ui/EmptyState";
 import IconButton from "../ui/IconButton";
-import Skeleton from "../ui/Skeleton";
+import LoadingLine from "../ui/LoadingLine";
 import { formatQtyKg } from "../../lib/format";
 import {
   locationTotalKg,
@@ -484,13 +484,7 @@ export function InventorySummaryView({
   onAddStock,
 }: SummaryProps) {
   if (loading) {
-    return (
-      <div className="space-y-3" aria-busy="true">
-        {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-16 w-full rounded-xl" />
-        ))}
-      </div>
-    );
+    return <LoadingLine />;
   }
   if (groups.length === 0) {
     return (
@@ -616,11 +610,7 @@ export function InventoryDetailView({
   onLocationClick,
 }: DetailProps) {
   if (loading) {
-    return (
-      <div className="space-y-4" aria-busy="true">
-        <Skeleton className="h-48 w-full rounded-xl" />
-      </div>
-    );
+    return <LoadingLine />;
   }
   if (groups.length === 0) {
     return (

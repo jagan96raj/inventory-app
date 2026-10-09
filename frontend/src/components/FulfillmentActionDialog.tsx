@@ -28,7 +28,7 @@ import Input from "./ui/Input";
 import NumberInput from "./ui/NumberInput";
 import AsyncSearchCombobox from "./ui/AsyncSearchCombobox";
 import { searchLocations } from "../lib/masterSearch";
-import Skeleton from "./ui/Skeleton";
+import LoadingLine from "./ui/LoadingLine";
 import { notifyFulfillmentStockChanged, subscribeFulfillmentStockChanged } from "../lib/fulfillmentStockSync";
 
 export type FulfillmentActionMode = "deliver" | "return";
@@ -229,6 +229,12 @@ export default function FulfillmentActionDialog({
       : "Deliver stock"
     : "Return stock";
 
+  const headerLocation = isSales
+    ? salesLocationName
+    : isPurchase && isReturn
+      ? (line?.parent_entry?.location_name ?? line?.location_name ?? "")
+      : "";
+
   const submitLabel = isDeliver
     ? isPurchase
       ? "Save receive"
@@ -356,9 +362,7 @@ export default function FulfillmentActionDialog({
     : `${line?.returnable_bags ?? 0} bags · ${formatQtyKg(line?.returnable_kg ?? "0")}`;
 
   const modalDescription =
-    line && !loading
-      ? `${line.bill_number} · ${line.customer_name}`
-      : "Loading line details…";
+    line && !loading ? `${line.bill_number} · ${line.customer_name}` : undefined;
 
   return (
     <>
@@ -404,32 +408,20 @@ export default function FulfillmentActionDialog({
       )}
       {qtyWarning && <Banner tone="warning">{qtyWarning}</Banner>}
 
-      {loading && (
-        <div className="space-y-3">
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <Skeleton className="h-40 w-full rounded-xl" />
-        </div>
-      )}
+      {loading && <LoadingLine />}
 
-      {!loading && line && isSales && isDeliver && salesLocationName && (
-        <div className="rounded-2xl border-2 border-primary-400/70 bg-gradient-to-r from-primary-100/95 via-primary-50/80 to-primary-50/60 px-5 py-4 dark:border-primary-500/50 dark:from-primary-950/55 dark:via-primary-950/35 dark:to-primary-950/25">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary-700 dark:text-primary-300">
-            Billed from this location
-          </p>
-          <p className="mt-1.5 flex items-center gap-2.5 text-xl font-bold text-primary-900 dark:text-primary-50">
-            <MapPin className="h-5 w-5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
-            {salesLocationName}
-          </p>
-          {line.stock_kg != null && (
-            <p className="mt-2 text-sm text-primary-800/85 dark:text-primary-200/85">
-              Stock on hand here:{" "}
-              <span className="v2-mono font-semibold">
-                {line.is_loose
-                  ? formatQtyKg(line.stock_kg)
-                  : `${line.stock_bags} bags · ${formatQtyKg(line.stock_kg)}`}
-              </span>
+      {!loading && line && (
+        <div className="space-y-1">
+          {headerLocation ? (
+            <p className="flex items-center gap-1.5 text-lg font-bold text-ink">
+              <MapPin className="h-5 w-5 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden="true" />
+              {headerLocation}
             </p>
-          )}
+          ) : null}
+          <p className="text-base font-semibold text-ink">
+            {line.product_name}
+            <span className="font-medium text-ink-muted"> · {line.brand_name} · {line.bag_type_name}</span>
+          </p>
         </div>
       )}
 
@@ -447,8 +439,6 @@ export default function FulfillmentActionDialog({
             <FulfillmentContextCard
               line={line}
               mode={isDeliver ? "deliver" : "return"}
-              salesLocationName={isReturn && isSales ? salesLocationName : undefined}
-              highlightBillLocation={isSales && isDeliver}
               returnableKg={isReturn && isPurchase ? line.returnable_kg : undefined}
               returnableBags={isReturn && isPurchase ? line.returnable_bags : undefined}
             />
@@ -466,8 +456,7 @@ export default function FulfillmentActionDialog({
           <div className="space-y-4">
             {isReturn && isSales && line.bill_location_name && (
               <div className="rounded-xl border border-primary-200/70 bg-primary-50/50 px-4 py-3 text-sm text-primary-900 dark:border-primary-800/40 dark:bg-primary-950/30 dark:text-primary-100">
-                Originally billed from <strong>{line.bill_location_name}</strong>. Choose where returned
-                stock is stored — it can differ.
+                Choose where returned stock is stored — it can differ from the billed location.
               </div>
             )}
 

@@ -1,7 +1,7 @@
 # Inventory & Billing — Requirements (Snapshot)
 
-**Last updated:** 26 Sep 2026
-**Spec range:** v5 (bills / payments / edit) through **v17.3.31** (idle logout survives close/lock; processing allowance 300 kg; v17.3.30 public marketing landing at `rajagro.org`; v17.3.29 Nginx headers + Turnstile; v17.3.28 IDOR/rate limits/gitleaks; v17.3.27 customer Pay debit / Pay credit FIFO); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
+**Last updated:** 9 Oct 2026
+**Spec range:** v5 (bills / payments / edit) through **v17.3.32** (fulfillment list/dialog layout + list loading line; v17.3.31 idle logout survives close/lock; processing allowance 300 kg); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
 **Local snapshot:** `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt`  
 **Desktop copy:** `C:\Users\Jagan Raj\Desktop\Inventory and Billing AI\inventory-app-SPEC.md.txt`  
@@ -9,6 +9,7 @@
 **Manual tests:** `TEST_PLAN.md`
 
 ## Changelog
+- **v17.3.32** — UI only. No API, calculation, stock, or save changes. (1) Lists and the delivery/return dialog show a short rotating loading line (“Data incoming” / “Weighing the books” / “Pulling the ledger”) instead of a blank area. Save buttons that already spin are unchanged. (2) Fulfillment lines (desktop table and phone cards): **Product · Brand · Bag type** on one row. Ordered, fulfilled, remaining, status, and actions unchanged. (3) Delivery/return dialog: location name sits above **Product · Brand · Bag type** (sales delivery uses the billed-from location). Bill number stays in the header and is not repeated in the body. Quantity form, dates, and save stay on the side. (4) Fulfillment bill header: **Billed from {location}** is bold and larger, directly above the customer name, and those two lines share a left edge. See **Spec v17.3.32** below.
 - **v17.3.31** — Two behavior fixes. (1) Idle logout persists last user activity (`mousemove` / `mousedown` / `keydown` / `click` / `touchstart` / `scroll`) in `localStorage` (`idle:lastActivity`). On load, if signed in and now − last activity **> 10 minutes**, `POST /api/auth/logout` and go to `/login` immediately — closing the app or locking the phone no longer resets the timer (JWT cookie is still 24h). The open-tab 10-minute check is unchanged. Background API polling is not activity. Fresh login/OTP/register stamps activity so the new session is not expired immediately. (2) Processing allowance **100 kg → 300 kg**: `PROCESSING_OUTPUT_TOLERANCE_KG` in `backend/app/services/processing/constants.py` and `frontend/src/lib/processingSummary.ts`. Submit may allow outflow up to input + 300 kg. Output percentage stays **outflow ÷ input × 100** and does **not** include the 300 kg (25000 kg in and 25000 kg out → 100%). UI copy updated. No Alembic. See **Spec v17.3.31** below.
 - **v17.3.30** — Public marketing homepage for apex **`rajagro.org`** (not the inventory app). Static site in repo `landing/` (zero JS, no build step): brand-first first viewport (wordmark + “Whole grain, honest weight.” + one support line + single CTA → `https://app.rajagro.org/login`); one below-fold section (What we trade + phone `73733 34343` + Coimbatore). Self-hosted Fraunces / Manrope / JetBrains Mono; olive `#737c50` / cream `#faf7f0` matching Aurora primary (v17.3.15); line-drawn wheat silhouette. Deploy: Nginx site for apex + www→apex 301 + Certbot; inventory at **`app.rajagro.org` untouched** (APIs/auth/DB/frontend unchanged). See **Spec v17.3.30** below and `landing/README.md`.
 - **v17.3.29** — Security follow-up: production **Nginx security headers** snippet for `app.rajagro.org` (`docs/nginx-security-headers.md`, `scripts/nginx-security-headers.snippet.conf`) — HSTS (after HTTPS), nosniff, DENY frames, Referrer-Policy, Permissions-Policy; CSP deferred Phase 2 with draft allowlist. FastAPI `SecurityHeadersMiddleware` mirrors non-CSP headers (HSTS when `COOKIE_SECURE`). Auth-only **Cloudflare Turnstile** behind `BOT_PROTECTION_ENABLED` (default false): Login, OTP login, company register; server verifies token; site key from `GET /api/auth/bot-protection-status`. No captcha on bills/payments/fulfillment. Does **not** open company registration. RLS still deferred. See **Spec v17.3.29** below.
@@ -137,7 +138,7 @@
 | Processing | v9–v9.4, **v14.0**, **v14.4**–**v14.7**, **v15.5.1**, **v16.0**, **v17.3.0**, **v17.3.1**, **v17.3.9**, **v17.3.31** | list aggregates; snapshot UI; void reopen + close empty; Phase 3 responsive; mass-balance allowance **300 kg** |
 | Payments | v5.1–v5.4, v12.12, v13.2, **v17.2.1**–**v17.2.4**, **v17.3.4**, **v17.3.8**, **v17.3.27** | `account_id` money account; void + set-off; customer pay-balance FIFO; newest-first list + just-recorded highlight; Phase 2 responsive |
 | Bills | v5.5, v12.4, v12.7, v12.10–v12.14, v12.22, v13.2, **v14.0**, **v14.5.1**, **v17.0.7**, **v17.3.0**, **v17.3.4**, **v17.3.7**, **v17.3.24**, **v17.3.25**, **v17.3.26** | sales lines: `stock_source`; notes; list `product_id` filter; form UX; Phase 1 responsive; stock hints; over-on-hand submit |
-| Fulfillment | v6–v6.2, v12.5, v12.12, v13.2, **v14.0**, **v14.5.2**, **v17.3.0**, **v17.3.9** | deliver/return; audit log; product + brand filters on bills list; Phase 3 responsive |
+| Fulfillment | v6–v6.2, v12.5, v12.12, v13.2, **v14.0**, **v14.5.2**, **v17.3.0**, **v17.3.9**, **v17.3.32** | deliver/return; audit log; product + brand filters on bills list; Phase 3 responsive; line identity on one row; billed-from above customer; dialog location above product row |
 | Inventory | v12.1–v12.3, v12.22, v13.2, **v14.0–v14.2**, **v14.2.1**, **v14.5.1**, **v14.5.2**, **v17.3.10** | owner filters; Detail view Owner→Product grouped rowspan; hide zero-kg rows by default; table header alignment; Phase 4 responsive |
 | Customers | v12.2, v13.2, **v14.0**, **v17.3.4** | `party_type`; `formatCustomerName` display |
 | Job Work orders | **v14.0**, **v14.3** | `services/job_work.py`, `routers/job_work.py`, JW-000001 counter; `/job-work` list/create/detail; activity log (receive + return events) |
@@ -3403,6 +3404,26 @@ No migrations. No business rule changes. `submit_batch` / `complete_job` accept 
 **Ops (Lightsail):** Postgres must be the Compose service `db` (override `POSTGRES_COMPOSE_SERVICE`). `pg_dump` is the image binary (`postgres:16-alpine`). The API process user must be able to run `docker compose exec` and `docker compose cp` against that project. No Alembic migration.
 
 **Unchanged:** Daily scheduled backups (v16.0.8); no in-app restore.
+
+## Spec v17.3.32 — Fulfillment layout + list loading line (UI only)
+
+**Goal:** Clearer fulfillment reading and a short loading line while lists and the delivery/return dialog wait on data. No API, calculation, stock, or save changes. No Alembic.
+
+### Loading line
+- Shared `frontend/src/components/ui/LoadingLine.tsx`. Phrases rotate: “Data incoming”, “Weighing the books”, “Pulling the ledger”.
+- Used while list data is loading (shared tables, fulfillment, bills, payments, masters, inventory, processing, job work, notes, histories) and inside the delivery/return dialog.
+- Does not replace a button spinner that already shows while saving.
+
+### Fulfillment list (`FulfillmentPage.tsx`)
+- Each line, desktop table and phone cards: **Product · Brand · Bag type** on one row.
+- Ordered, fulfilled/received, remaining, status, and actions stay as they were.
+- Bill header: **Billed from {location}** is bold and larger than the customer name, placed directly above the customer name. The two lines share a left edge (pin sits beside the pair).
+
+### Delivery / return dialog
+- `FulfillmentActionDialog.tsx` and `FulfillmentContextCard` in `FulfillmentActionPanels.tsx`.
+- Location name is above **Product · Brand · Bag type**. For a sales delivery this is the billed-from location.
+- Bill number stays in the dialog header (`bill number · customer`) and is not repeated in the body.
+- Quantity form, date, and save button stay on the side.
 
 ## Spec v17.3.31 — Idle logout across close/lock + processing allowance 300 kg
 

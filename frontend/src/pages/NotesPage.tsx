@@ -18,6 +18,7 @@ import Button from "../components/ui/Button";
 import Banner from "../components/ui/Banner";
 import Badge from "../components/ui/Badge";
 import EmptyState from "../components/ui/EmptyState";
+import LoadingLine from "../components/ui/LoadingLine";
 import Modal from "../components/ui/Modal";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Input from "../components/ui/Input";
@@ -190,7 +191,7 @@ export default function NotesPage() {
       )}
 
       {loading ? (
-        <p className="text-sm text-ink-muted">Loading notes…</p>
+        <LoadingLine />
       ) : notes.length === 0 ? (
         <EmptyState
           icon={<StickyNote />}

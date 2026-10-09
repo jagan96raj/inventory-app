@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import Skeleton from "./Skeleton";
+import LoadingLine from "./LoadingLine";
 
 export type Column<T> = {
   key: string;
@@ -18,7 +18,6 @@ type Props<T> = {
   rowKey: (row: T, index: number) => string | number;
   caption?: string;
   loading?: boolean;
-  loadingRows?: number;
   empty?: ReactNode;
   rowClassName?: (row: T, index: number) => string | undefined;
   zebra?: boolean;
@@ -35,7 +34,6 @@ export default function Table<T>({
   rowKey,
   caption,
   loading = false,
-  loadingRows = 5,
   empty,
   rowClassName,
   zebra,
@@ -82,18 +80,13 @@ export default function Table<T>({
         </thead>
         <tbody>
           {loading
-            ? Array.from({ length: loadingRows }).map((_, i) => (
-                <tr key={`sk-${i}`} className="border-b border-line/80 last:border-0">
-                  {columns.map((c) => (
-                    <td
-                      key={c.key}
-                      className={cn("px-5 py-4 align-middle text-base", compact && "py-3")}
-                    >
-                      <Skeleton className="h-5" />
-                    </td>
-                  ))}
+            ? (
+                <tr>
+                  <td colSpan={columns.length} className="px-5 py-2">
+                    <LoadingLine />
+                  </td>
                 </tr>
-              ))
+              )
             : rows.length === 0
               ? (
                   <tr>

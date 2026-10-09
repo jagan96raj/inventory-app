@@ -24,6 +24,7 @@ import Badge from "../components/ui/Badge";
 import { Card, CardBody } from "../components/ui/Card";
 import Table, { type Column } from "../components/ui/Table";
 import EmptyState from "../components/ui/EmptyState";
+import LoadingLine from "../components/ui/LoadingLine";
 import Banner from "../components/ui/Banner";
 import VoidConfirmDialog from "../components/ui/VoidConfirmDialog";
 import PaginationBar from "../components/ui/PaginationBar";
@@ -116,6 +117,7 @@ export default function PaymentsPage() {
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [voidAuthError, setVoidAuthError] = useState("");
   const [pending, setPending] = useState<Payment | null>(null);
   const [busy, setBusy] = useState(false);
@@ -133,8 +135,10 @@ export default function PaymentsPage() {
       remembered && (createdId == null || Number(remembered.id) === createdId) ? remembered : null;
 
     (async () => {
+      setLoading(true);
       setError("");
       let createdPayment: Payment | null = seed;
+      try {
       if (createdId != null) {
         try {
           createdPayment = await api.get<Payment>(`/api/payments/${createdId}?_=${Date.now()}`);
@@ -171,6 +175,9 @@ export default function PaymentsPage() {
           setRows([]);
           setTotal(0);
         }
+      }
+      } finally {
+        if (!cancelled && gen === loadGenRef.current) setLoading(false);
       }
     })();
 
@@ -327,7 +334,13 @@ export default function PaymentsPage() {
           {error}
         </Banner>
       )}
-      {rows.length === 0 ? (
+      {loading && rows.length === 0 ? (
+        <Card>
+          <CardBody>
+            <LoadingLine />
+          </CardBody>
+        </Card>
+      ) : rows.length === 0 ? (
         <Card>
           <EmptyState
             icon={<IndianRupee />}

@@ -17,6 +17,7 @@ import Input from "./ui/Input";
 import Textarea from "./ui/Textarea";
 import FormField from "./ui/FormField";
 import EmptyState from "./ui/EmptyState";
+import LoadingLine from "./ui/LoadingLine";
 import Banner from "./ui/Banner";
 import VoidConfirmDialog from "./ui/VoidConfirmDialog";
 import Modal from "./ui/Modal";
@@ -112,6 +113,7 @@ export default function PartyMasterCrud<T extends { id: number }>({
   const [form, setForm] = useState<Record<string, string | number>>({});
   const [editId, setEditId] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<T | null>(null);
@@ -135,6 +137,7 @@ export default function PartyMasterCrud<T extends { id: number }>({
   }, [debouncedSearch, searchable]);
 
   const load = useCallback(() => {
+    setLoading(true);
     loadMasterPage<T>(path, {
       limit,
       offset,
@@ -147,7 +150,8 @@ export default function PartyMasterCrud<T extends { id: number }>({
         setCreditTotal(kind === "customer" ? extra.credit_total ?? "0" : null);
         setDebitTotal(kind === "customer" ? extra.debit_total ?? "0" : null);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
   }, [path, limit, offset, searchable, debouncedSearch, kind]);
 
   useEffect(() => {
@@ -336,7 +340,11 @@ export default function PartyMasterCrud<T extends { id: number }>({
             />
           </div>
         )}
-        {rows.length === 0 && total === 0 ? (
+        {loading && rows.length === 0 ? (
+          <CardBody>
+            <LoadingLine />
+          </CardBody>
+        ) : rows.length === 0 && total === 0 ? (
           <CardBody>
             <EmptyState
               icon={<Icon />}

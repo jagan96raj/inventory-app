@@ -18,7 +18,7 @@ import AsyncSearchCombobox from "../components/ui/AsyncSearchCombobox";
 import { Card, CardBody, CardHeader } from "../components/ui/Card";
 import EmptyState from "../components/ui/EmptyState";
 import PaginationBar from "../components/ui/PaginationBar";
-import Skeleton from "../components/ui/Skeleton";
+import LoadingLine from "../components/ui/LoadingLine";
 import { searchBrands, searchProducts } from "../lib/masterSearch";
 import {
   deliveryStatusLabel,
@@ -271,12 +271,19 @@ function FulfillmentBillGroup({
               {bill.bill_number}
             </span>
           </div>
-          <p className="text-lg font-semibold text-ink">{bill.customer_name}</p>
-          {isSales && bill.location_name && (
-            <p className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 dark:text-primary-300">
-              <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Billed from {bill.location_name}
-            </p>
+          {isSales && bill.location_name ? (
+            <div className="flex items-start gap-1.5">
+              <MapPin
+                className="mt-1 h-5 w-5 shrink-0 text-primary-700 dark:text-primary-300"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xl font-bold text-ink">Billed from {bill.location_name}</p>
+                <p className="text-lg font-semibold text-ink">{bill.customer_name}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-lg font-semibold text-ink">{bill.customer_name}</p>
           )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
@@ -326,10 +333,10 @@ function FulfillmentBillGroup({
                   )}
                 >
                   <td className={LINE_TD}>
-                    <div className="font-semibold text-ink">{ln.product_name}</div>
-                    <div className="mt-0.5 text-sm text-ink-muted">
-                      {ln.brand_name} · {ln.bag_type_name}
-                    </div>
+                    <p className="font-semibold text-ink">
+                      {ln.product_name}
+                      <span className="font-medium text-ink-muted"> · {ln.brand_name} · {ln.bag_type_name}</span>
+                    </p>
                   </td>
                   <td className={cn(LINE_TD, "text-right")}>
                     <QtyCell bags={ln.ordered_bags} kg={ln.ordered_kg} isLoose={ln.is_loose} />
@@ -380,9 +387,9 @@ function FulfillmentBillGroup({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-ink">{ln.product_name}</p>
-                  <p className="mt-0.5 text-sm text-ink-muted">
-                    {ln.brand_name} · {ln.bag_type_name}
+                  <p className="font-semibold text-ink">
+                    {ln.product_name}
+                    <span className="font-medium text-ink-muted"> · {ln.brand_name} · {ln.bag_type_name}</span>
                   </p>
                 </div>
                 <DeliveryPill status={ln.line_delivery_status} />
@@ -802,11 +809,7 @@ export default function FulfillmentPage() {
         />
         <CardBody className="space-y-5 pt-0">
           {loading ? (
-            <div className="space-y-4">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-48 w-full rounded-2xl" />
-              ))}
-            </div>
+            <LoadingLine />
           ) : visibleBills.length === 0 ? (
             <EmptyState
               title="No fulfillment bills"

@@ -6,6 +6,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import Badge from "../../components/ui/Badge";
 import { Card, CardBody } from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
+import LoadingLine from "../../components/ui/LoadingLine";
 import FormField from "../../components/ui/FormField";
 import Input from "../../components/ui/Input";
 import PaginationBar from "../../components/ui/PaginationBar";
@@ -158,9 +159,7 @@ export default function LoginHistoryPage() {
         <>
           <div className="space-y-3 lg:hidden">
             {loading ? (
-              <Card>
-                <CardBody className="text-sm text-ink-muted">Loading…</CardBody>
-              </Card>
+              <LoadingLine className="py-4" />
             ) : rows.length === 0 ? (
               <Card>
                 <CardBody className="text-sm text-ink-muted">No login events match your filters.</CardBody>

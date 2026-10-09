@@ -1,4 +1,4 @@
-import { MapPin, Package } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { formatQtyKg } from "../lib/format";
 import { deliveryStatusLabel } from "../lib/statusLabels";
 import { themeForBillType } from "../lib/billTypeTheme";
@@ -79,9 +79,6 @@ function formatQtyPair(bags: number, kg: string, isLoose: boolean) {
 type ContextProps = {
   line: FulfillmentLineSummary;
   mode: "deliver" | "return";
-  salesLocationName?: string;
-  /** Hide duplicate location block when shown above the card (sales deliver dialog) */
-  highlightBillLocation?: boolean;
   returnableKg?: string;
   returnableBags?: number;
 };
@@ -89,8 +86,6 @@ type ContextProps = {
 export function FulfillmentContextCard({
   line,
   mode,
-  salesLocationName,
-  highlightBillLocation = false,
   returnableKg,
   returnableBags,
 }: ContextProps) {
@@ -139,30 +134,13 @@ export function FulfillmentContextCard({
     <Card className={cn("overflow-hidden border-line/80", theme.filterGradient)}>
       <CardHeader
         title={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <Badge tone={theme.badgeTone} size="md">
-              {theme.label}
-            </Badge>
-            <span className={cn("v2-mono text-xl font-bold", theme.billNumber)}>{line.bill_number}</span>
-          </span>
+          <Badge tone={theme.badgeTone} size="md">
+            {theme.label}
+          </Badge>
         }
         subtitle={line.customer_name}
       />
       <CardBody className="space-y-5 pt-0">
-        <div className="rounded-xl border border-line/80 bg-surface/80 px-4 py-3.5">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-primary-600 dark:text-primary-300">
-              <Package className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-lg font-bold text-ink">{line.product_name}</p>
-              <p className="mt-0.5 text-base text-ink-muted">
-                {line.brand_name} · {line.bag_type_name}
-              </p>
-            </div>
-          </div>
-        </div>
-
         <div className="grid gap-3 sm:grid-cols-3">
           <QtyMiniStat label="Ordered" primary={ordered.primary} secondary={ordered.secondary} />
           <QtyMiniStat
@@ -184,24 +162,15 @@ export function FulfillmentContextCard({
           <span className="text-ink-muted">{deliveryStatusLabel(line.line_delivery_status)}</span>
         </div>
 
-        {!isPurchase && salesLocationName && !highlightBillLocation && (
-          <div className="rounded-xl border-2 border-primary-300/70 bg-gradient-to-r from-primary-50/90 to-primary-50/50 px-4 py-3.5 dark:border-primary-700/50 dark:from-primary-950/40 dark:to-primary-950/25">
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary-700 dark:text-primary-300">
-              {mode === "return" ? "Originally billed from" : "Billed from location"}
-            </p>
-            <p className="mt-1 flex items-center gap-2 text-lg font-bold text-primary-900 dark:text-primary-50">
-              <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {salesLocationName}
-            </p>
-            {mode === "deliver" && line.stock_kg != null && (
-              <p className="mt-1.5 text-sm text-ink-muted">
-                On hand:{" "}
-                {line.is_loose
-                  ? formatQtyKg(line.stock_kg)
-                  : `${line.stock_bags ?? 0} bags · ${formatQtyKg(line.stock_kg)}`}
-              </p>
-            )}
-          </div>
+        {mode === "deliver" && !isPurchase && line.stock_kg != null && (
+          <p className="text-sm text-ink-muted">
+            Stock on hand here:{" "}
+            <span className="v2-mono font-semibold text-ink">
+              {line.is_loose
+                ? formatQtyKg(line.stock_kg)
+                : `${line.stock_bags ?? 0} bags · ${formatQtyKg(line.stock_kg)}`}
+            </span>
+          </p>
         )}
       </CardBody>
     </Card>
