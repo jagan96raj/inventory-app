@@ -36,6 +36,8 @@ from app.services.processing.batch import (
     _apply_batch,
     complete_job,
     create_job,
+    reinstate_processing_job,
+    set_open_job_inactive,
     submit_batch,
     void_processing_batch,
 )
@@ -73,6 +75,8 @@ __all__ = [
     "compute_job_outflow_kg",
     "compute_processing_summary",
     "create_job",
+    "reinstate_processing_job",
+    "set_open_job_inactive",
     "fetch_processing_list_summaries",
     "format_owner_allocation_weights",
     "get_inventory_row",

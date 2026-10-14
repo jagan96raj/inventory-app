@@ -615,6 +615,10 @@ class ProcessingJob(Base):
         default=ProcessingJobStatus.open,
         nullable=False,
     )
+    # Label on an open job only. False = Active, True = Inactive. Not completion and not a void.
+    is_open_inactive: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     output_allocation_mode: Mapped[ProcessingOutputAllocationMode | None] = mapped_column(

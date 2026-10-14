@@ -1,4 +1,4 @@
-export type InventoryViewMode = "summary" | "detail";
+export type InventoryViewMode = "summary" | "detail" | "products";
 
 const VIEW_KEY = "v14.inventory.view";
 const COLLAPSED_LOCATIONS_KEY = "v14.inventory.collapsedLocations";
@@ -6,7 +6,8 @@ const COLLAPSED_LOCATIONS_KEY = "v14.inventory.collapsedLocations";
 export function readInventoryViewMode(): InventoryViewMode {
   try {
     const v = localStorage.getItem(VIEW_KEY);
-    return v === "detail" ? "detail" : "summary";
+    if (v === "detail" || v === "products") return v;
+    return "summary";
   } catch {
     return "summary";
   }

@@ -648,3 +648,63 @@ export function InventoryDetailView({
     </div>
   );
 }
+
+function rowOwnerLabel(row: InvRow): string {
+  if (row.owner_type === "job_work") return row.customer_name?.trim() || "Job work";
+  return "Owned";
+}
+
+/** Products view: detail facts for one product (brand, bag type, bags, kg, location, owner). */
+export function InventoryProductsView({
+  rows,
+  loading,
+  productName,
+}: {
+  rows: InvRow[];
+  loading: boolean;
+  productName: string | null;
+}) {
+  if (loading) return <LoadingLine />;
+  if (!productName) {
+    return (
+      <p className="text-sm text-ink-muted">Choose a product to see its stock rows.</p>
+    );
+  }
+  if (rows.length === 0) {
+    return <p className="text-sm text-ink-muted">No stock rows for {productName}.</p>;
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="v2-data-table min-w-full w-full text-sm">
+        <caption className="sr-only">{productName} stock</caption>
+        <thead>
+          <tr>
+            <th scope="col" className={HEAD_LEFT}>Owner</th>
+            <th scope="col" className={HEAD_LEFT}>Brand</th>
+            <th scope="col" className={HEAD_LEFT}>Bag type</th>
+            <th scope="col" className={HEAD_NUM}>Bags</th>
+            <th scope="col" className={HEAD_NUM}>Kg</th>
+            <th scope="col" className={HEAD_LEFT}>Location</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-b border-line/70">
+              <td className={CELL}>{rowOwnerLabel(row)}</td>
+              <td className={cn(CELL, "truncate")} title={row.brand_name ?? undefined}>
+                {row.brand_name ?? "—"}
+              </td>
+              <td className={cn(CELL, "truncate")} title={row.bag_type_name ?? undefined}>
+                {row.bag_type_name ?? "—"}
+              </td>
+              <td className={cn(NUM, "tabular-nums")}>{row.bag_count}</td>
+              <td className={cn(NUM, "v2-mono tabular-nums")}>{formatQtyKg(row.total_quantity_kg)}</td>
+              <td className={CELL}>{row.location_name ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

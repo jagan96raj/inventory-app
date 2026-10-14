@@ -25,6 +25,133 @@ const LIST_TH =
   "border-b border-line bg-surface-muted/70 px-5 py-3.5 text-left text-base font-semibold uppercase tracking-wide text-ink-muted";
 const LIST_TD = "border-b border-line/70 px-5 py-4 align-middle text-base text-ink";
 
+function OpenJobSection({
+  title,
+  jobs,
+  accent,
+  moveLabel,
+  movingId,
+  onMove,
+}: {
+  title: string;
+  jobs: ProcessingJobListItem[];
+  accent: "active" | "inactive";
+  moveLabel: string;
+  movingId: number | null;
+  onMove: (job: ProcessingJobListItem) => void;
+}) {
+  const active = accent === "active";
+  const rowClass = active
+    ? "border-l-4 border-l-primary-500 bg-primary-50/40 dark:bg-primary-950/25 [&>td]:bg-primary-50/40 dark:[&>td]:bg-primary-950/25"
+    : "border-l-4 border-l-line bg-surface-subtle/60 [&>td]:bg-surface-subtle/60";
+  const nameClass = active
+    ? "font-semibold text-primary-900 dark:text-primary-100"
+    : "font-semibold text-ink";
+  const cardClass = active
+    ? "rounded-2xl border border-primary-200/70 border-l-4 border-l-primary-500 bg-primary-50/50 p-4 dark:border-primary-800/50 dark:bg-primary-950/30"
+    : "rounded-2xl border border-line border-l-4 border-l-line bg-surface-subtle/50 p-4";
+
+  return (
+    <section className="min-w-0">
+      <h3 className="mb-3 text-base font-semibold text-ink">{title}</h3>
+      {jobs.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-line px-4 py-6 text-sm text-ink-muted">
+          No {active ? "active" : "inactive"} open jobs.
+        </p>
+      ) : (
+        <>
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="v2-data-table min-w-full w-full text-base">
+              <caption className="sr-only">{title}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={LIST_TH}>
+                    Product
+                  </th>
+                  <th scope="col" className={LIST_TH}>
+                    Brand
+                  </th>
+                  <th scope="col" className={LIST_TH}>
+                    Opened
+                  </th>
+                  <th scope="col" className={cn(LIST_TH, "text-right")}>
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {jobs.map((j) => (
+                  <tr key={j.id} className={rowClass}>
+                    <td className={cn(LIST_TD, nameClass)}>
+                      {j.input_product_name ?? `#${j.input_product_id}`}
+                    </td>
+                    <td className={LIST_TD}>{j.input_brand_name ?? `#${j.input_brand_id}`}</td>
+                    <td className={cn(LIST_TD, "v2-mono text-ink-muted")}>{formatDateTime(j.opened_at)}</td>
+                    <td className={cn(LIST_TD, "text-right")}>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          loading={movingId === j.id}
+                          onClick={() => onMove(j)}
+                        >
+                          {moveLabel}
+                        </Button>
+                        <Link to={`/operations/processing/${j.id}?from=open`}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            rightIcon={<ArrowRight className="h-4 w-4" />}
+                          >
+                            Continue
+                          </Button>
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="space-y-3 lg:hidden">
+            {jobs.map((j) => (
+              <div key={j.id} className={cardClass}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className={cn("truncate text-lg font-bold", active && "text-primary-900 dark:text-primary-100")}>
+                      {j.input_product_name ?? `#${j.input_product_id}`}
+                    </p>
+                    <p className="mt-0.5 text-base text-ink">{j.input_brand_name ?? `#${j.input_brand_id}`}</p>
+                    <p className="mt-2 v2-mono text-sm text-ink-muted">{formatDateTime(j.opened_at)}</p>
+                  </div>
+                  <Badge tone={active ? "primary" : "neutral"}>{active ? "Active" : "Inactive"}</Badge>
+                </div>
+                <div className="mt-4 flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full"
+                    loading={movingId === j.id}
+                    onClick={() => onMove(j)}
+                  >
+                    {moveLabel}
+                  </Button>
+                  <Link to={`/operations/processing/${j.id}?from=open`} className="block">
+                    <Button className="w-full" rightIcon={<ArrowRight className="h-4 w-4" />}>
+                      Continue job
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function ProcessingListPage() {
   const navigate = useNavigate();
   const [jobs, setJobs] = useState<ProcessingJobListItem[]>([]);
@@ -35,6 +162,7 @@ export default function ProcessingListPage() {
   const [loading, setLoading] = useState(true);
   const limit = DEFAULT_PAGE_LIMIT;
   const [saving, setSaving] = useState(false);
+  const [movingId, setMovingId] = useState<number | null>(null);
   const idemKeyRef = useRef<string | null>(null);
   const [jobOpen, setJobOpen] = useState(false);
   const [form, setForm] = useState({ input_product_id: "", input_brand_id: "" });
@@ -65,7 +193,28 @@ export default function ProcessingListPage() {
   }, [loadJobs, loadCompletedCount]);
 
   const openJobs = jobs;
+  const activeOpenJobs = openJobs.filter((j) => !j.is_open_inactive);
+  const inactiveOpenJobs = openJobs.filter((j) => j.is_open_inactive);
   const completedCount = completedTotal;
+
+  const moveOpenJob = async (job: ProcessingJobListItem, inactive: boolean) => {
+    setError("");
+    setMovingId(job.id);
+    try {
+      await api.post(
+        `/api/operations/processing/${job.id}/open-section`,
+        { inactive },
+        { headers: idempotencyHeaders(newIdempotencyKey()) }
+      );
+      setJobs((prev) =>
+        prev.map((row) => (row.id === job.id ? { ...row, is_open_inactive: inactive } : row))
+      );
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setMovingId(null);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -169,7 +318,7 @@ export default function ProcessingListPage() {
       <Card>
         <CardHeader
           title="Open jobs"
-          subtitle="Continue an in-progress job to record input or output batches."
+          subtitle="Active and inactive are labels only. Moving a job does not complete it, void batches, or change stock."
         />
         <CardBody>
           {loading ? (
@@ -187,80 +336,23 @@ export default function ProcessingListPage() {
             />
           ) : (
             <>
-              <div className="hidden overflow-x-auto lg:block">
-                <table className="v2-data-table min-w-full w-full text-base">
-                  <caption className="sr-only">Open processing jobs</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" className={LIST_TH}>
-                        Product
-                      </th>
-                      <th scope="col" className={LIST_TH}>
-                        Brand
-                      </th>
-                      <th scope="col" className={LIST_TH}>
-                        Opened
-                      </th>
-                      <th scope="col" className={cn(LIST_TH, "text-right")}>
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {openJobs.map((j) => (
-                      <tr
-                        key={j.id}
-                        className="border-l-4 border-l-primary-500 bg-primary-50/40 dark:bg-primary-950/25 [&>td]:bg-primary-50/40 dark:[&>td]:bg-primary-950/25"
-                      >
-                        <td className={cn(LIST_TD, "font-semibold text-primary-900 dark:text-primary-100")}>
-                          {j.input_product_name ?? `#${j.input_product_id}`}
-                        </td>
-                        <td className={LIST_TD}>{j.input_brand_name ?? `#${j.input_brand_id}`}</td>
-                        <td className={cn(LIST_TD, "v2-mono text-ink-muted")}>
-                          {formatDateTime(j.opened_at)}
-                        </td>
-                        <td className={cn(LIST_TD, "text-right")}>
-                          <Link to={`/operations/processing/${j.id}?from=open`}>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              rightIcon={<ArrowRight className="h-4 w-4" />}
-                            >
-                              Continue
-                            </Button>
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="space-y-3 lg:hidden">
-                {openJobs.map((j) => (
-                  <div
-                    key={j.id}
-                    className="rounded-2xl border border-primary-200/70 border-l-4 border-l-primary-500 bg-primary-50/50 p-4 dark:border-primary-800/50 dark:bg-primary-950/30"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-lg font-bold text-primary-900 dark:text-primary-100">
-                          {j.input_product_name ?? `#${j.input_product_id}`}
-                        </p>
-                        <p className="mt-0.5 text-base text-ink">{j.input_brand_name ?? `#${j.input_brand_id}`}</p>
-                        <p className="mt-2 v2-mono text-sm text-ink-muted">{formatDateTime(j.opened_at)}</p>
-                      </div>
-                      <Badge tone="primary">Open</Badge>
-                    </div>
-                    <div className="mt-4">
-                      <Link to={`/operations/processing/${j.id}?from=open`} className="block">
-                        <Button className="w-full" rightIcon={<ArrowRight className="h-4 w-4" />}>
-                          Continue job
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-                ))}
+              <div className="flex flex-col gap-8">
+                <OpenJobSection
+                  title="Active open jobs"
+                  jobs={activeOpenJobs}
+                  accent="active"
+                  moveLabel="Mark inactive"
+                  movingId={movingId}
+                  onMove={(job) => void moveOpenJob(job, true)}
+                />
+                <OpenJobSection
+                  title="Inactive open jobs"
+                  jobs={inactiveOpenJobs}
+                  accent="inactive"
+                  moveLabel="Mark active"
+                  movingId={movingId}
+                  onMove={(job) => void moveOpenJob(job, false)}
+                />
               </div>
 
               <PaginationBar total={total} limit={limit} offset={offset} onPageChange={setOffset} />

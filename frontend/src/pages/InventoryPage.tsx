@@ -19,6 +19,7 @@ import {
 } from "../lib/masterSearch";
 import {
   InventoryDetailView,
+  InventoryProductsView,
   InventorySummaryView,
   isLowStock,
 } from "../components/inventory/InventoryStockViews";
@@ -54,6 +55,7 @@ import NumberInput from "../components/ui/NumberInput";
 import { Card, CardBody, CardHeader } from "../components/ui/Card";
 import Modal from "../components/ui/Modal";
 import PaginationBar from "../components/ui/PaginationBar";
+import LoadingLine from "../components/ui/LoadingLine";
 import SegmentedControl from "../components/ui/SegmentedControl";
 import Stat from "../components/ui/Stat";
 import Input from "../components/ui/Input";
@@ -171,6 +173,7 @@ export default function InventoryPage() {
     address: string;
   } | null>(null);
   const [viewMode, setViewMode] = useState<InventoryViewMode>(() => readInventoryViewMode());
+  const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
   const [collapsedLocationIds, setCollapsedLocationIds] = useState<Set<number>>(() =>
     readCollapsedLocationIds()
   );
@@ -258,6 +261,31 @@ export default function InventoryPage() {
     [sortedRows]
   );
 
+  const stockProducts = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const row of sortedRows) {
+      const kg = Number(row.total_quantity_kg);
+      const bags = Number(row.bag_count);
+      const loose = Number(row.loose_kg);
+      if (!(kg > 0 || bags > 0 || loose > 0)) continue;
+      map.set(row.product_id, row.product_name?.trim() || `Product ${row.product_id}`);
+    }
+    return [...map.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [sortedRows]);
+
+  const selectedProduct = stockProducts.find((p) => p.id === selectedProductId) ?? null;
+  const selectedProductRows = selectedProduct
+    ? sortedRows.filter((row) => {
+        if (row.product_id !== selectedProduct.id) return false;
+        const kg = Number(row.total_quantity_kg);
+        const bags = Number(row.bag_count);
+        const loose = Number(row.loose_kg);
+        return kg > 0 || bags > 0 || loose > 0;
+      })
+    : [];
+
   useEffect(() => {
     if (collapsedInitRef.current || groupedInventory.length === 0) return;
     const stored = readCollapsedLocationIds();
@@ -321,8 +349,8 @@ export default function InventoryPage() {
   const load = useCallback(() => {
     setLoading(true);
     const q = new URLSearchParams({
-      limit: String(limit),
-      offset: String(offset),
+      limit: String(viewMode === "products" ? 500 : limit),
+      offset: String(viewMode === "products" ? 0 : offset),
     });
     if (filters.product_id) q.set("product_id", filters.product_id);
     if (filters.brand_id) q.set("brand_id", filters.brand_id);
@@ -339,7 +367,7 @@ export default function InventoryPage() {
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [filters, limit, offset, searchQuery]);
+  }, [filters, limit, offset, searchQuery, viewMode]);
 
   useEffect(() => {
     setOffset(0);
@@ -681,6 +709,35 @@ export default function InventoryPage() {
         onEdit={openEdit}
         onAddStock={openAddStock}
       />
+    ) : viewMode === "products" ? (
+      <div className="space-y-4">
+        {loading ? (
+          <LoadingLine />
+        ) : stockProducts.length === 0 ? (
+          <p className="text-sm text-ink-muted">No products with stock.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {stockProducts.map((product) => (
+              <Button
+                key={product.id}
+                type="button"
+                size="sm"
+                variant={selectedProduct?.id === product.id ? "primary" : "secondary"}
+                onClick={() => setSelectedProductId(product.id)}
+              >
+                {product.name}
+              </Button>
+            ))}
+          </div>
+        )}
+        {!loading && stockProducts.length > 0 ? (
+          <InventoryProductsView
+            rows={selectedProductRows}
+            loading={false}
+            productName={selectedProduct?.name ?? null}
+          />
+        ) : null}
+      </div>
     ) : (
       <InventoryDetailView
         groups={groupedInventory}
@@ -915,7 +972,7 @@ export default function InventoryPage() {
       <Card>
         <CardHeader
           title="Stock on hand"
-          subtitle="Summary or detail view by location and owner. Click stat tiles or chips to filter."
+          subtitle="Summary, detail, or one product at a time. Click stat tiles or chips to filter."
           actions={
             <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
               <SegmentedControl
@@ -927,6 +984,7 @@ export default function InventoryPage() {
                 options={[
                   { value: "summary", label: "Summary" },
                   { value: "detail", label: "Detail" },
+                  { value: "products", label: "Products" },
                 ]}
               />
               {hasActiveFilters ? (
@@ -1069,7 +1127,9 @@ export default function InventoryPage() {
 
           {inventoryStockList}
 
-          <PaginationBar total={total} limit={limit} offset={offset} onPageChange={setOffset} />
+          {viewMode === "products" ? null : (
+            <PaginationBar total={total} limit={limit} offset={offset} onPageChange={setOffset} />
+          )}
 
           {!loading && sortedRows.length > 0 && (
             <p className="text-sm text-ink-subtle">

@@ -125,6 +125,47 @@ def create_job(
     db.commit()
     return _processing.load_processing_job(db, job.id)
 
+
+def set_open_job_inactive(
+    db: Session, job_id: int, *, company_id: int, inactive: bool
+) -> ProcessingJob:
+    """Label an open job Active or Inactive. Does not complete, void, or touch stock."""
+    job = _processing.load_processing_job(db, job_id, company_id=company_id)
+    if job.status != ProcessingJobStatus.open:
+        raise ValueError("Only an open processing job can be marked active or inactive")
+    job.is_open_inactive = bool(inactive)
+    db.commit()
+    return _processing.load_processing_job(db, job.id, company_id=company_id)
+
+
+REINSTATE_OPEN_EXISTS_MSG = (
+    "Cannot reinstate this job while another open processing job already exists "
+    "for the same product and brand."
+)
+
+
+def reinstate_processing_job(db: Session, job_id: int, *, company_id: int) -> ProcessingJob:
+    """Return a completed job to open (Active). Batches and stock stay as they are."""
+    job = _processing.load_processing_job(db, job_id, company_id=company_id)
+    if job.status != ProcessingJobStatus.completed:
+        raise ValueError("Only a completed processing job can be reinstated")
+    other = db.scalar(
+        select(ProcessingJob.id).where(
+            ProcessingJob.company_id == company_id,
+            ProcessingJob.input_product_id == job.input_product_id,
+            ProcessingJob.input_brand_id == job.input_brand_id,
+            ProcessingJob.status == ProcessingJobStatus.open,
+            ProcessingJob.id != job.id,
+        )
+    )
+    if other is not None:
+        raise ValueError(REINSTATE_OPEN_EXISTS_MSG)
+    job.status = ProcessingJobStatus.open
+    job.completed_at = None
+    job.is_open_inactive = False
+    db.commit()
+    return _processing.load_processing_job(db, job.id, company_id=company_id)
+
 def _apply_batch(
     db: Session,
     job: ProcessingJob,

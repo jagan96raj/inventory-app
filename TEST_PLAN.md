@@ -1,15 +1,22 @@
 # Manual test plan
 
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
-**Last updated:** 9 Oct 2026 — covers Spec v5.4 through **v17.3.32**; backend v12.21 + v12.22  
+**Last updated:** 14 Oct 2026 — covers Spec v5.4 through **v17.3.33**; backend v12.21 + v12.22  
 **Full spec:** `REQUIREMENTS.md` · Desktop: `inventory-app-SPEC.md.txt` · Local: `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt` · Repo: `inventory-app-SPEC.md.txt`
+
+## v17.3.33 — Open-job label, inventory products, reinstate, delivery header
+
+1. On the processing list, Active open jobs are above Inactive open jobs (full width). Switch an open job from Active to Inactive and refresh: it stays under Inactive open jobs. Switch it back to Active and refresh: it stays under Active. The job is still open (not completed, batches not voided, stock unchanged).
+2. Inventory → Products: one button per product that has stock. Click a product (for example Moong): only that product’s rows show, with **Owner** as the first column, then brand, bag type, bags, kg, and location. Click another product: the list is replaced. Summary and Detail still show the full views.
+3. On a completed processing job, Reinstate with the void password: the job returns to Active open jobs and its batches are still present. Stock, output, waste, and balance return are unchanged. A wrong password does nothing. If another open job already exists for the same product and brand, reinstate is blocked with a clear message. Voiding a batch on a completed job still reopens that job as before.
+4. Open the delivery/return dialog: the header shows the customer name in bold, then the location, and the bill number is in the header and not repeated in the body.
 
 ## v17.3.32 — Fulfillment layout + loading line (UI only)
 
 1. Open a list (fulfillment, bills, payments) before data arrives: a short line rotates through “Data incoming”, “Weighing the books”, and “Pulling the ledger”. Save buttons that already show a spinner still do.
 2. Fulfillment lines, desktop and phone: **Product · Brand · Bag type** on one row. Ordered, fulfilled, remaining, status, and actions unchanged.
 3. Sales bill header: **Billed from {location}** is bold, larger, and directly above the customer name. The two lines share a left edge.
-4. Open Deliver on a sales line: location name is above **Product · Brand · Bag type**. Bill number is in the header only. Quantity, date, and Save stay on the side. Saving still delivers the same quantities.
+4. Open Deliver on a sales line: bill number is in the header only. Quantity, date, and Save stay on the side. Saving still delivers the same quantities. Header order (customer name in bold, then location) is covered by v17.3.33.
 
 ## v17.3.31 — Idle logout persistence + 300 kg processing allowance
 

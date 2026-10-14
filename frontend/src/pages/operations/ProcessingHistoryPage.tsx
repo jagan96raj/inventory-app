@@ -4,16 +4,20 @@ import { ArrowLeft, ArrowRight, Cog } from "lucide-react";
 import {
   api,
   DEFAULT_PAGE_LIMIT,
+  idempotencyVoidAuthHeaders,
+  newIdempotencyKey,
   type PageOut,
   type ProcessingJobListItem,
 } from "../../api/client";
 import PageHeader from "../../components/ui/PageHeader";
 import Button from "../../components/ui/Button";
 import Badge from "../../components/ui/Badge";
+import Banner from "../../components/ui/Banner";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
 import PaginationBar from "../../components/ui/PaginationBar";
 import LoadingLine from "../../components/ui/LoadingLine";
+import VoidConfirmDialog from "../../components/ui/VoidConfirmDialog";
 import { cn } from "../../lib/cn";
 import { formatDateTime, formatQtyKg } from "../../lib/format";
 import { totalOutputKg } from "../../lib/processingSummary";
@@ -26,6 +30,9 @@ export default function ProcessingHistoryPage() {
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+  const [reinstateJob, setReinstateJob] = useState<ProcessingJobListItem | null>(null);
+  const [reinstateError, setReinstateError] = useState("");
   const limit = DEFAULT_PAGE_LIMIT;
 
   const load = useCallback(() => {
@@ -49,6 +56,23 @@ export default function ProcessingHistoryPage() {
     load();
   }, [load]);
 
+  const confirmReinstate = async (authorizationPassword: string) => {
+    if (!reinstateJob) return;
+    setReinstateError("");
+    try {
+      await api.post(
+        `/api/operations/processing/${reinstateJob.id}/reinstate`,
+        {},
+        { headers: idempotencyVoidAuthHeaders(newIdempotencyKey(), authorizationPassword) }
+      );
+      setReinstateJob(null);
+      setNotice("Job reinstated as an active open job. Batches and stock were not changed.");
+      load();
+    } catch (e) {
+      setReinstateError(e instanceof Error ? e.message : "Could not reinstate this job");
+    }
+  };
+
   return (
     <>
       <PageHeader
@@ -67,8 +91,13 @@ export default function ProcessingHistoryPage() {
       <Card>
         <CardHeader
           title="Completed jobs"
-          subtitle={`${total} completed job${total === 1 ? "" : "s"}`}
-        />
+        subtitle={`${total} completed job${total === 1 ? "" : "s"}`}
+      />
+      {notice ? (
+        <Banner tone="success" className="mb-4" onClose={() => setNotice("")}>
+          {notice}
+        </Banner>
+      ) : null}
         <CardBody>
           {loading ? (
             <LoadingLine />
@@ -138,15 +167,28 @@ export default function ProcessingHistoryPage() {
                             {formatQtyKg(outputKg)}
                           </td>
                           <td className={cn(LIST_TD, "text-right")}>
-                            <Link to={`/operations/processing/${j.id}?from=history`}>
+                            <div className="flex flex-wrap justify-end gap-2">
                               <Button
+                                type="button"
                                 variant="secondary"
                                 size="sm"
-                                rightIcon={<ArrowRight className="h-4 w-4" />}
+                                onClick={() => {
+                                  setReinstateError("");
+                                  setReinstateJob(j);
+                                }}
                               >
-                                View
+                                Reinstate
                               </Button>
-                            </Link>
+                              <Link to={`/operations/processing/${j.id}?from=history`}>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  rightIcon={<ArrowRight className="h-4 w-4" />}
+                                >
+                                  View
+                                </Button>
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -181,7 +223,18 @@ export default function ProcessingHistoryPage() {
                         </div>
                         <Badge tone="success">Completed</Badge>
                       </div>
-                      <div className="mt-4">
+                      <div className="mt-4 flex flex-col gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="w-full"
+                          onClick={() => {
+                            setReinstateError("");
+                            setReinstateJob(j);
+                          }}
+                        >
+                          Reinstate
+                        </Button>
                         <Link to={`/operations/processing/${j.id}?from=history`} className="block">
                           <Button className="w-full" rightIcon={<ArrowRight className="h-4 w-4" />}>
                             View job
@@ -198,6 +251,20 @@ export default function ProcessingHistoryPage() {
           )}
         </CardBody>
       </Card>
+
+      <VoidConfirmDialog
+        open={reinstateJob != null}
+        onClose={() => {
+          setReinstateError("");
+          setReinstateJob(null);
+        }}
+        onConfirm={confirmReinstate}
+        title="Reinstate this processing job?"
+        description="Sets the job back to an active open job. Batches stay. Stock, output, waste, and balance return are not reversed."
+        confirmLabel="Reinstate"
+        cancelLabel="Cancel"
+        authError={reinstateError || undefined}
+      />
     </>
   );
 }

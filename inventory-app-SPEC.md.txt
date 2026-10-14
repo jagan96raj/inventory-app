@@ -1,7 +1,7 @@
 # Inventory & Billing — Requirements (Snapshot)
 
-**Last updated:** 9 Oct 2026
-**Spec range:** v5 (bills / payments / edit) through **v17.3.32** (fulfillment list/dialog layout + list loading line; v17.3.31 idle logout survives close/lock; processing allowance 300 kg); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
+**Last updated:** 14 Oct 2026
+**Spec range:** v5 (bills / payments / edit) through **v17.3.33** (open-job active/inactive label, inventory Products view, reinstate completed job, delivery dialog customer header; v17.3.32 fulfillment layout + loading line); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
 **Local snapshot:** `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt`  
 **Desktop copy:** `C:\Users\Jagan Raj\Desktop\Inventory and Billing AI\inventory-app-SPEC.md.txt`  
@@ -9,6 +9,7 @@
 **Manual tests:** `TEST_PLAN.md`
 
 ## Changelog
+- **v17.3.33** — (1) Processing list splits open jobs into **Active** above **Inactive** (full width, not side by side). A button on each open job moves it to the other section. The flag is saved on the job (`is_open_inactive`, Alembic 063). Existing open jobs start Active. This is a label only: it does not complete the job, void batches, or change stock. Completed jobs stay on the completed list. (2) Inventory gains a **Products** view next to Summary and Detail: one button per product that has stock; clicking it shows that product’s rows with **Owner** first, then brand, bag type, bags, kg, and location. Switching products replaces the list. Summary and Detail are unchanged. (3) A completed processing job has **Reinstate**. It uses the same void password. A wrong password does nothing. A correct password sets the job back to open under Active open jobs, clears `completed_at`, and does not void batches or reverse stock, output, waste, or balance return. If another open job already exists for the same product and brand, reinstate is blocked. The existing “void a batch reopens the job” path is unchanged. (4) Delivery/return dialog header: customer name in bold, then location, with the bill number still in the header and not repeated in the body. See **Spec v17.3.33** below.
 - **v17.3.32** — UI only. No API, calculation, stock, or save changes. (1) Lists and the delivery/return dialog show a short rotating loading line (“Data incoming” / “Weighing the books” / “Pulling the ledger”) instead of a blank area. Save buttons that already spin are unchanged. (2) Fulfillment lines (desktop table and phone cards): **Product · Brand · Bag type** on one row. Ordered, fulfilled, remaining, status, and actions unchanged. (3) Delivery/return dialog: location name sits above **Product · Brand · Bag type** (sales delivery uses the billed-from location). Bill number stays in the header and is not repeated in the body. Quantity form, dates, and save stay on the side. (4) Fulfillment bill header: **Billed from {location}** is bold and larger, directly above the customer name, and those two lines share a left edge. See **Spec v17.3.32** below.
 - **v17.3.31** — Two behavior fixes. (1) Idle logout persists last user activity (`mousemove` / `mousedown` / `keydown` / `click` / `touchstart` / `scroll`) in `localStorage` (`idle:lastActivity`). On load, if signed in and now − last activity **> 10 minutes**, `POST /api/auth/logout` and go to `/login` immediately — closing the app or locking the phone no longer resets the timer (JWT cookie is still 24h). The open-tab 10-minute check is unchanged. Background API polling is not activity. Fresh login/OTP/register stamps activity so the new session is not expired immediately. (2) Processing allowance **100 kg → 300 kg**: `PROCESSING_OUTPUT_TOLERANCE_KG` in `backend/app/services/processing/constants.py` and `frontend/src/lib/processingSummary.ts`. Submit may allow outflow up to input + 300 kg. Output percentage stays **outflow ÷ input × 100** and does **not** include the 300 kg (25000 kg in and 25000 kg out → 100%). UI copy updated. No Alembic. See **Spec v17.3.31** below.
 - **v17.3.30** — Public marketing homepage for apex **`rajagro.org`** (not the inventory app). Static site in repo `landing/` (zero JS, no build step): brand-first first viewport (wordmark + “Whole grain, honest weight.” + one support line + single CTA → `https://app.rajagro.org/login`); one below-fold section (What we trade + phone `73733 34343` + Coimbatore). Self-hosted Fraunces / Manrope / JetBrains Mono; olive `#737c50` / cream `#faf7f0` matching Aurora primary (v17.3.15); line-drawn wheat silhouette. Deploy: Nginx site for apex + www→apex 301 + Certbot; inventory at **`app.rajagro.org` untouched** (APIs/auth/DB/frontend unchanged). See **Spec v17.3.30** below and `landing/README.md`.
@@ -135,11 +136,11 @@
 | Marketing landing | **v17.3.30** | Static `landing/` for apex `rajagro.org` → CTA to `app.rajagro.org/login`; app domain unchanged |
 | Multi-tenant | **v17.0.0**–**v17.0.6** | Phase 1–5 + Profile company header; detailed address + GSTIN on `companies` |
 | Dashboard | v11.1, **v15.5.1**, **v16.0.2**, **v17.3.2**, **v17.3.5**, **v17.3.7**, **v17.3.21** | `dashboard-bundle` (+ FY, job work, Money now snapshot); expenses excl. Self Withdrawal; gross + net profit; qty-first UI; Phase 1 responsive |
-| Processing | v9–v9.4, **v14.0**, **v14.4**–**v14.7**, **v15.5.1**, **v16.0**, **v17.3.0**, **v17.3.1**, **v17.3.9**, **v17.3.31** | list aggregates; snapshot UI; void reopen + close empty; Phase 3 responsive; mass-balance allowance **300 kg** |
+| Processing | v9–v9.4, **v14.0**, **v14.4**–**v14.7**, **v15.5.1**, **v16.0**, **v17.3.0**, **v17.3.1**, **v17.3.9**, **v17.3.31**, **v17.3.33** | list aggregates; snapshot UI; void reopen + close empty; Phase 3 responsive; mass-balance allowance **300 kg**; active/inactive open-job label; reinstate completed job without stock reversal |
 | Payments | v5.1–v5.4, v12.12, v13.2, **v17.2.1**–**v17.2.4**, **v17.3.4**, **v17.3.8**, **v17.3.27** | `account_id` money account; void + set-off; customer pay-balance FIFO; newest-first list + just-recorded highlight; Phase 2 responsive |
 | Bills | v5.5, v12.4, v12.7, v12.10–v12.14, v12.22, v13.2, **v14.0**, **v14.5.1**, **v17.0.7**, **v17.3.0**, **v17.3.4**, **v17.3.7**, **v17.3.24**, **v17.3.25**, **v17.3.26** | sales lines: `stock_source`; notes; list `product_id` filter; form UX; Phase 1 responsive; stock hints; over-on-hand submit |
-| Fulfillment | v6–v6.2, v12.5, v12.12, v13.2, **v14.0**, **v14.5.2**, **v17.3.0**, **v17.3.9**, **v17.3.32** | deliver/return; audit log; product + brand filters on bills list; Phase 3 responsive; line identity on one row; billed-from above customer; dialog location above product row |
-| Inventory | v12.1–v12.3, v12.22, v13.2, **v14.0–v14.2**, **v14.2.1**, **v14.5.1**, **v14.5.2**, **v17.3.10** | owner filters; Detail view Owner→Product grouped rowspan; hide zero-kg rows by default; table header alignment; Phase 4 responsive |
+| Fulfillment | v6–v6.2, v12.5, v12.12, v13.2, **v14.0**, **v14.5.2**, **v17.3.0**, **v17.3.9**, **v17.3.32**, **v17.3.33** | deliver/return; audit log; product + brand filters on bills list; Phase 3 responsive; line identity on one row; billed-from above customer; dialog header is bold customer, then location, bill number in the header |
+| Inventory | v12.1–v12.3, v12.22, v13.2, **v14.0–v14.2**, **v14.2.1**, **v14.5.1**, **v14.5.2**, **v17.3.10**, **v17.3.33** | owner filters; Detail view Owner→Product grouped rowspan; hide zero-kg rows by default; table header alignment; Phase 4 responsive; Products buttons filter to one product, Owner first |
 | Customers | v12.2, v13.2, **v14.0**, **v17.3.4** | `party_type`; `formatCustomerName` display |
 | Job Work orders | **v14.0**, **v14.3** | `services/job_work.py`, `routers/job_work.py`, JW-000001 counter; `/job-work` list/create/detail; activity log (receive + return events) |
 | Job Work fulfillment | **v14.0**, **v14.3** | `GET /api/job-work/fulfillment/orders`; receive/return/void receive on `/job-work/fulfillment`; `entry_type` on receipt rows — **not** bill `/fulfillment` |
@@ -3405,6 +3406,22 @@ No migrations. No business rule changes. `submit_batch` / `complete_job` accept 
 
 **Unchanged:** Daily scheduled backups (v16.0.8); no in-app restore.
 
+## Spec v17.3.33 — Open-job label, inventory products, reinstate, delivery header
+
+**Goal:** Four changes. Stock math, bill totals, FIFO, and the existing void-batch reopen path are unchanged.
+
+### What changed
+1. **Active / inactive open jobs.** Processing list shows open jobs in two sections, one under the other: Active open jobs, then Inactive open jobs. Each open-job row has a button that moves that job to the other section. `processing_jobs.is_open_inactive` (Alembic `063`, default false) is saved so a refresh keeps the label. Existing and new open jobs start Active. Completed jobs stay on the completed list.
+2. **Inventory Products view.** Next to Summary and Detail. One button per product that has stock (product name). Clicking a product shows only that product’s rows. Column order: **Owner**, brand, bag type, bags, kg, location. Switching products replaces the list. Summary and Detail stay as they are.
+3. **Reinstate.** On a completed processing job (job page and processing history). Asks for the same void password used elsewhere. Wrong password: no change. Correct password: status returns to open, `completed_at` is cleared, and the job shows under Active open jobs. No batch is voided. Stock, output, waste, and balance return are not reversed. If another open job already exists for the same product and brand, reinstate is blocked with a clear message.
+4. **Delivery/return dialog header.** Customer name in bold, then the location, with the bill number still in the header and not repeated in the body.
+
+### What did not change
+- Active/inactive is not complete and not void. It does not change stock.
+- Reinstate does not reverse stock, output, waste, or balance return, and does not void batches.
+- Voiding a batch on a completed job still reopens that job the same way as before.
+- Stock math, bill totals, and FIFO are unchanged.
+
 ## Spec v17.3.32 — Fulfillment layout + list loading line (UI only)
 
 **Goal:** Clearer fulfillment reading and a short loading line while lists and the delivery/return dialog wait on data. No API, calculation, stock, or save changes. No Alembic.
@@ -3421,8 +3438,8 @@ No migrations. No business rule changes. `submit_batch` / `complete_job` accept 
 
 ### Delivery / return dialog
 - `FulfillmentActionDialog.tsx` and `FulfillmentContextCard` in `FulfillmentActionPanels.tsx`.
-- Location name is above **Product · Brand · Bag type**. For a sales delivery this is the billed-from location.
-- Bill number stays in the dialog header (`bill number · customer`) and is not repeated in the body.
+- In this release, location name sat above **Product · Brand · Bag type** in the body. For a sales delivery this is the billed-from location. v17.3.33 moves that location into the header, under the bold customer name.
+- Bill number stays in the dialog header and is not repeated in the body. From v17.3.33 the header order is customer name (bold), then location, with the bill number still in the header.
 - Quantity form, date, and save button stay on the side.
 
 ## Spec v17.3.31 — Idle logout across close/lock + processing allowance 300 kg

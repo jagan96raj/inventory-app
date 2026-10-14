@@ -23,8 +23,10 @@ from app.schemas import (
     BagChangePageOut,
     ProcessingBatchSubmit,
     ProcessingJobCreate,
+    ProcessingJobListItemOut,
     ProcessingJobOut,
     ProcessingJobPageOut,
+    ProcessingOpenSectionIn,
     ProductTransferCreate,
     ProductTransferOut,
     ProductTransferPageOut,
@@ -50,8 +52,10 @@ from app.services.processing import (
     create_job,
     fetch_processing_list_summaries,
     load_processing_job,
+    reinstate_processing_job,
     serialize_processing_job,
     serialize_processing_job_list_item,
+    set_open_job_inactive,
     submit_batch,
     void_processing_batch,
 )
@@ -472,6 +476,60 @@ def post_processing_complete(
             raise HTTPException(404 if "not found" in msg.lower() else 400, msg) from e
         out = serialize_processing_job(job, db=db)
         return out, 200
+
+    return run_idempotent_mutation(db, user, idempotency_key, route_key, request_hash, execute)
+
+
+@router.post(
+    "/processing/{job_id}/open-section",
+    response_model=ProcessingJobListItemOut,
+    dependencies=PROCESSING_MANAGE,
+)
+def post_processing_open_section(
+    job_id: int,
+    body: ProcessingOpenSectionIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    idempotency_key: str = Depends(require_idempotency_key),
+):
+    route_key = f"POST /api/operations/processing/{job_id}/open-section"
+    request_hash = hash_pydantic_body(body)
+
+    def execute():
+        try:
+            job = set_open_job_inactive(
+                db,
+                job_id,
+                company_id=company_id_for_user(user),
+                inactive=body.inactive,
+            )
+        except ValueError as e:
+            msg = str(e)
+            raise HTTPException(404 if "not found" in msg.lower() else 400, msg) from e
+        return serialize_processing_job_list_item(job, db), 200
+
+    return run_idempotent_mutation(db, user, idempotency_key, route_key, request_hash, execute)
+
+
+@router.post("/processing/{job_id}/reinstate", response_model=ProcessingJobOut, dependencies=PROCESSING_MANAGE)
+def post_processing_reinstate(
+    job_id: int,
+    void_password: str | None = Header(None, alias=VOID_AUTH_HEADER),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_void_user),
+    idempotency_key: str = Depends(require_idempotency_key),
+):
+    verify_void_authorization(void_password, user)
+    route_key = f"POST /api/operations/processing/{job_id}/reinstate"
+    request_hash = hash_empty_body()
+
+    def execute():
+        try:
+            job = reinstate_processing_job(db, job_id, company_id=company_id_for_user(user))
+        except ValueError as e:
+            msg = str(e)
+            raise HTTPException(404 if "not found" in msg.lower() else 400, msg) from e
+        return serialize_processing_job(job, db=db), 200
 
     return run_idempotent_mutation(db, user, idempotency_key, route_key, request_hash, execute)
 

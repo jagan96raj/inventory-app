@@ -361,8 +361,28 @@ export default function FulfillmentActionDialog({
     ? formatQtyKg(line?.returnable_kg ?? "0")
     : `${line?.returnable_bags ?? 0} bags · ${formatQtyKg(line?.returnable_kg ?? "0")}`;
 
+  const modalTitle =
+    line && !loading ? (
+      <span className="block">
+        <span className="block">{title}</span>
+        <span className="mt-1 block text-base font-bold text-ink">{line.customer_name}</span>
+      </span>
+    ) : (
+      title
+    );
+
   const modalDescription =
-    line && !loading ? `${line.bill_number} · ${line.customer_name}` : undefined;
+    line && !loading ? (
+      <span className="block">
+        {headerLocation ? (
+          <span className="flex items-center gap-1.5 font-semibold text-ink">
+            <MapPin className="h-4 w-4 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden="true" />
+            {headerLocation}
+          </span>
+        ) : null}
+        <span className="mt-0.5 block">{line.bill_number}</span>
+      </span>
+    ) : undefined;
 
   return (
     <>
@@ -370,7 +390,7 @@ export default function FulfillmentActionDialog({
       open={open}
       onClose={onClose}
       size="xl"
-      title={title}
+      title={modalTitle}
       description={modalDescription}
       headerIcon={isReturn ? <RotateCcw className="h-5 w-5" /> : <Truck className="h-5 w-5" />}
       headerTone="accent"
@@ -411,18 +431,10 @@ export default function FulfillmentActionDialog({
       {loading && <LoadingLine />}
 
       {!loading && line && (
-        <div className="space-y-1">
-          {headerLocation ? (
-            <p className="flex items-center gap-1.5 text-lg font-bold text-ink">
-              <MapPin className="h-5 w-5 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden="true" />
-              {headerLocation}
-            </p>
-          ) : null}
-          <p className="text-base font-semibold text-ink">
-            {line.product_name}
-            <span className="font-medium text-ink-muted"> · {line.brand_name} · {line.bag_type_name}</span>
-          </p>
-        </div>
+        <p className="text-base font-semibold text-ink">
+          {line.product_name}
+          <span className="font-medium text-ink-muted"> · {line.brand_name} · {line.bag_type_name}</span>
+        </p>
       )}
 
       {!loading && showEntryPicker && (

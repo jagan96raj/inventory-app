@@ -834,6 +834,10 @@ class ProcessingJobCreate(BaseModel):
     input_brand_id: int
 
 
+class ProcessingOpenSectionIn(BaseModel):
+    inactive: bool
+
+
 class ProcessingInputLineOut(BaseModel):
     id: int
     location_id: int
@@ -969,6 +973,7 @@ class ProcessingJobListItemOut(BaseModel):
     input_brand_id: int
     input_brand_name: str | None = None
     status: Literal["open", "completed"]
+    is_open_inactive: bool = False
     opened_at: datetime
     completed_at: datetime | None = None
     batches: list[ProcessingBatchOut] = []
@@ -990,6 +995,7 @@ class ProcessingJobOut(BaseModel):
     input_brand_id: int
     input_brand_name: str | None = None
     status: Literal["open", "completed"]
+    is_open_inactive: bool = False
     opened_at: datetime
     completed_at: datetime | None = None
     batches: list[ProcessingBatchOut] = []

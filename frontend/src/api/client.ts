@@ -586,6 +586,7 @@ export type ProcessingJobListItem = {
   input_brand_id: number;
   input_brand_name?: string;
   status: "open" | "completed";
+  is_open_inactive?: boolean;
   opened_at: string;
   completed_at: string | null;
   batches: [];
@@ -629,6 +630,7 @@ export type ProcessingJob = {
   input_brand_id: number;
   input_brand_name?: string;
   status: "open" | "completed";
+  is_open_inactive?: boolean;
   opened_at: string;
   completed_at: string | null;
   batches?: ProcessingBatch[];

@@ -466,6 +466,8 @@ export default function ProcessingJobPage() {
   const { submitting: saving, guardedSubmit, submitDisabled } = useSubmitGuard();
   const [completeAuthOpen, setCompleteAuthOpen] = useState(false);
   const [completeAuthError, setCompleteAuthError] = useState("");
+  const [reinstateOpen, setReinstateOpen] = useState(false);
+  const [reinstateAuthError, setReinstateAuthError] = useState("");
   const [voidBatchTarget, setVoidBatchTarget] = useState<ProcessingBatch | null>(null);
   const [voidBatchAuthError, setVoidBatchAuthError] = useState("");
   const [inputMixConfirmOpen, setInputMixConfirmOpen] = useState(false);
@@ -1193,6 +1195,25 @@ export default function ProcessingJobPage() {
     setCompleteAuthOpen(true);
   };
 
+  const confirmReinstate = async (authorizationPassword: string) => {
+    if (!id || !job || job.status !== "completed") return;
+    setReinstateAuthError("");
+    await guardedSubmit(async () => {
+      try {
+        const updated = await api.post<ProcessingJob>(
+          `/api/operations/processing/${id}/reinstate`,
+          {},
+          { headers: idempotencyVoidAuthHeaders(newIdempotencyKey(), authorizationPassword) }
+        );
+        setJob(updated);
+        setReinstateOpen(false);
+        setSuccess("Job reinstated as an active open job. Batches and stock were not changed.");
+      } catch (e) {
+        setReinstateAuthError(errMsg(e));
+      }
+    });
+  };
+
   const confirmCompleteProcess = async (authorizationPassword: string) => {
     if (!id || !job || completed) return;
 
@@ -1368,6 +1389,20 @@ export default function ProcessingJobPage() {
                       : "Record input and output batches, then complete when mass balance is valid."}
                   </p>
                 </div>
+                {job.status === "completed" ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => {
+                      setReinstateAuthError("");
+                      setReinstateOpen(true);
+                    }}
+                  >
+                    Reinstate
+                  </Button>
+                ) : null}
                 <Link
                   to={backTo}
                   className="group inline-flex shrink-0 items-center gap-2.5 rounded-full border border-line/70 bg-surface px-2.5 py-1.5 pr-3.5 text-sm font-semibold text-ink shadow-sm transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-800 dark:hover:border-primary-700 dark:hover:bg-primary-950/40 dark:hover:text-primary-100"
@@ -2492,6 +2527,21 @@ export default function ProcessingJobPage() {
             : "Balance return remains. Complete anyway?"
         }
         confirmLabel="Complete anyway"
+      />
+
+      <VoidConfirmDialog
+        open={reinstateOpen}
+        onClose={() => {
+          if (saving) return;
+          setReinstateAuthError("");
+          setReinstateOpen(false);
+        }}
+        onConfirm={confirmReinstate}
+        title="Reinstate this processing job?"
+        description="Sets the job back to an active open job. Batches stay. Stock, output, waste, and balance return are not reversed."
+        confirmLabel="Reinstate"
+        cancelLabel="Cancel"
+        authError={reinstateAuthError || undefined}
       />
 
       <VoidConfirmDialog
