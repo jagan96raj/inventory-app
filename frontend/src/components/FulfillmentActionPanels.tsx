@@ -1,5 +1,5 @@
 import { MapPin } from "lucide-react";
-import { formatQtyKg } from "../lib/format";
+import { formatDate, formatQtyKg } from "../lib/format";
 import { deliveryStatusLabel } from "../lib/statusLabels";
 import { themeForBillType } from "../lib/billTypeTheme";
 import { cn } from "../lib/cn";
@@ -10,6 +10,7 @@ import { DeliveryPill } from "./ui/StatusPill";
 
 export type FulfillmentLineSummary = {
   bill_number: string;
+  bill_date?: string | null;
   bill_type: string;
   customer_name: string;
   product_name: string;
@@ -141,6 +142,18 @@ export function FulfillmentContextCard({
         subtitle={line.customer_name}
       />
       <CardBody className="space-y-5 pt-0">
+        {(line.bill_number || line.bill_date) && (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-ink-muted">
+            {line.bill_number ? (
+              <span className="v2-mono font-semibold text-ink">{line.bill_number}</span>
+            ) : null}
+            {line.bill_date ? (
+              <span>
+                Billed <span className="v2-mono font-medium text-ink">{formatDate(line.bill_date)}</span>
+              </span>
+            ) : null}
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-3">
           <QtyMiniStat label="Ordered" primary={ordered.primary} secondary={ordered.secondary} />
           <QtyMiniStat

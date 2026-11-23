@@ -174,9 +174,10 @@ export default function FulfillmentHistoryPage() {
       {
         key: "event",
         header: "Event",
-        width: "10%",
+        width: "9%",
+        className: "whitespace-nowrap",
         cell: (row) => (
-          <Badge tone={eventTone(row)} size="sm">
+          <Badge tone={eventTone(row)} size="sm" className="whitespace-nowrap">
             {fulfillmentEntryLabel(row.entry_type, row.bill_type)}
           </Badge>
         ),
@@ -244,7 +245,7 @@ export default function FulfillmentHistoryPage() {
       {
         key: "qty",
         header: "Quantity",
-        width: "12%",
+        width: "14%",
         numeric: true,
         cell: (row) => (
           <span className={cn("font-semibold", row.voided_at && "line-through")}>
@@ -253,23 +254,11 @@ export default function FulfillmentHistoryPage() {
         ),
       },
       {
-        key: "status",
-        header: "Status",
-        width: "9%",
-        cell: (row) =>
-          row.voided_at ? (
-            <VoidPill when={row.voided_at} />
-          ) : (
-            <Badge tone="success" size="sm" dot>
-              Active
-            </Badge>
-          ),
-      },
-      {
         key: "actions",
         header: "",
         align: "right",
-        width: "8%",
+        width: "10%",
+        className: "whitespace-nowrap",
         cell: (row) =>
           row.voided_at ? (
             <div className="flex justify-end">
@@ -283,12 +272,12 @@ export default function FulfillmentHistoryPage() {
               </Link>
             </div>
           ) : (
-            <div className="inline-flex items-center justify-end gap-1">
+            <div className="inline-flex flex-nowrap items-center justify-end gap-1">
               <Link
                 to={billDetailPath(row)}
                 aria-label="View bill"
                 title="View bill"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong text-ink hover:bg-surface-muted"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line-strong text-ink hover:bg-surface-muted"
               >
                 <ExternalLink className="h-4 w-4" />
               </Link>
@@ -296,7 +285,7 @@ export default function FulfillmentHistoryPage() {
                 label="Void entry"
                 size="sm"
                 onClick={() => setVoidTarget(row)}
-                className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                className="shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
               >
                 <Trash2 className="h-4 w-4" />
               </IconButton>
@@ -476,6 +465,7 @@ export default function FulfillmentHistoryPage() {
                             <Badge tone={theme.badgeTone} size="sm">
                               {theme.label}
                             </Badge>
+                            {voided ? <VoidPill when={row.voided_at} /> : null}
                           </div>
                           <Link
                             to={billDetailPath(row)}
@@ -485,13 +475,6 @@ export default function FulfillmentHistoryPage() {
                           </Link>
                           <p className="truncate text-sm text-ink-muted">{row.customer_name ?? "—"}</p>
                         </div>
-                        {voided ? (
-                          <VoidPill when={row.voided_at} />
-                        ) : (
-                          <Badge tone="success" size="sm" dot>
-                            Active
-                          </Badge>
-                        )}
                       </div>
                       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                         <div className="col-span-2">

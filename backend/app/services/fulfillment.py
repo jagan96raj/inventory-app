@@ -956,6 +956,7 @@ def serialize_fulfillment_line(
         "bill_id": b.id,
         "bill_version": b.version,
         "bill_number": b.bill_number,
+        "bill_date": b.bill_date.isoformat(),
         "bill_type": b.bill_type.value,
         "customer_name": b.customer.name,
         "location_id": loc_id,

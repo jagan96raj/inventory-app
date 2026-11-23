@@ -38,8 +38,13 @@ export function DeliveryPill({ status }: { status: string }) {
 
 export function VoidPill({ when }: { when?: string | null }) {
   return (
-    <Badge tone="danger" size="sm">
-      Voided{when ? ` · ${new Date(when).toLocaleDateString("en-IN")}` : ""}
+    <Badge tone="danger" size="sm" className="whitespace-nowrap">
+      Voided
+      {when ? (
+        <span className="font-normal opacity-90">
+          · {new Date(when).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}
+        </span>
+      ) : null}
     </Badge>
   );
 }

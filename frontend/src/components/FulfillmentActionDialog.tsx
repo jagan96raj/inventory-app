@@ -5,7 +5,7 @@ import { isAuthPasswordError, isBackdatedDate } from "../lib/backdateAuth";
 import BackdateAuthDialog from "./ui/BackdateAuthDialog";
 import { useSubmitGuard } from "../hooks/useSubmitGuard";
 import { calcPreviewTotalKg } from "../lib/bagType";
-import { formatQtyKg, localIsoDate, validateDateNotFuture } from "../lib/format";
+import { formatDate, formatQtyKg, localIsoDate, validateDateNotFuture } from "../lib/format";
 import BusinessDateField from "./ui/BusinessDateField";
 import {
   deliverExceedsRemainingMessage,
@@ -38,6 +38,7 @@ type FulfillmentLineDetail = {
   bill_id: number;
   bill_version: number;
   bill_number: string;
+  bill_date?: string | null;
   bill_type: string;
   customer_name: string;
   location_id?: number | null;
@@ -373,14 +374,21 @@ export default function FulfillmentActionDialog({
 
   const modalDescription =
     line && !loading ? (
-      <span className="block">
+      <span className="block space-y-0.5">
         {headerLocation ? (
           <span className="flex items-center gap-1.5 font-semibold text-ink">
             <MapPin className="h-4 w-4 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden="true" />
             {headerLocation}
           </span>
         ) : null}
-        <span className="mt-0.5 block">{line.bill_number}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+          <span className="v2-mono font-semibold text-ink">{line.bill_number}</span>
+          {line.bill_date ? (
+            <span className="text-ink-muted">
+              Billed <span className="v2-mono font-medium text-ink">{formatDate(line.bill_date)}</span>
+            </span>
+          ) : null}
+        </span>
       </span>
     ) : undefined;
 
