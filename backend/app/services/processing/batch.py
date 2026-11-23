@@ -144,6 +144,19 @@ REINSTATE_OPEN_EXISTS_MSG = (
 )
 
 
+def set_break_even_per_kg(
+    db: Session, job_id: int, *, company_id: int, break_even_per_kg: Decimal | None
+) -> ProcessingJob:
+    """Save the last confirmed break-even ₹/kg. Does not touch stock or batches."""
+    job = _processing.load_processing_job(db, job_id, company_id=company_id)
+    if break_even_per_kg is None:
+        job.break_even_per_kg = None
+    else:
+        job.break_even_per_kg = Decimal(str(break_even_per_kg)).quantize(Decimal("0.0001"))
+    db.commit()
+    return _processing.load_processing_job(db, job.id, company_id=company_id)
+
+
 def reinstate_processing_job(db: Session, job_id: int, *, company_id: int) -> ProcessingJob:
     """Return a completed job to open (Active). Batches and stock stay as they are."""
     job = _processing.load_processing_job(db, job_id, company_id=company_id)

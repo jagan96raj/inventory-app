@@ -20,6 +20,7 @@ import {
   reportsApi,
   type BillTypeParam,
   type BusinessSummary,
+  type FiscalYearCompare,
   type FiscalYearSummary,
   type JobWorkByProduct,
   type MoneyNow,
@@ -40,6 +41,14 @@ import EmptyState from "../components/ui/EmptyState";
 import AsyncSearchCombobox from "../components/ui/AsyncSearchCombobox";
 import { searchCustomers } from "../lib/masterSearch";
 import { cn } from "../lib/cn";
+import FiscalYearKgReport from "../components/dashboard/FiscalYearKgReport";
+import FiscalYearCompareReport from "../components/dashboard/FiscalYearCompareReport";
+import DashboardCollapsible from "../components/dashboard/DashboardCollapsible";
+import {
+  readCollapsedDashboardSections,
+  writeCollapsedDashboardSections,
+  type DashboardSectionId,
+} from "../lib/dashboardSectionPrefs";
 
 const MONTHS = [
   "January",
@@ -96,11 +105,26 @@ export default function DashboardPage() {
 
   const [summary, setSummary] = useState<BusinessSummary | null>(null);
   const [fiscalYear, setFiscalYear] = useState<FiscalYearSummary | null>(null);
+  const [fiscalYearCompare, setFiscalYearCompare] = useState<FiscalYearCompare | null>(null);
   const [byProduct, setByProduct] = useState<SalesByProduct | null>(null);
   const [byCustomer, setByCustomer] = useState<SalesByCustomer | null>(null);
   const [byLocation, setByLocation] = useState<SalesByLocation | null>(null);
   const [jobWork, setJobWork] = useState<JobWorkByProduct | null>(null);
   const [moneyNow, setMoneyNow] = useState<MoneyNow | null>(null);
+  const [collapsedSections, setCollapsedSections] = useState<Set<DashboardSectionId>>(
+    () => readCollapsedDashboardSections()
+  );
+
+  const sectionOpen = (id: DashboardSectionId) => !collapsedSections.has(id);
+  const toggleSection = (id: DashboardSectionId) => {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      writeCollapsedDashboardSections(next);
+      return next;
+    });
+  };
 
   const params = useMemo(() => ({ year, month }), [year, month]);
 
@@ -116,6 +140,7 @@ export default function DashboardPage() {
       });
       setSummary(bundle.summary);
       setFiscalYear(bundle.fiscal_year);
+      setFiscalYearCompare(bundle.fiscal_year_compare ?? null);
       setByProduct(bundle.by_product);
       setByCustomer(bundle.by_customer);
       setByLocation(bundle.by_location);
@@ -316,64 +341,73 @@ export default function DashboardPage() {
         </div>
       ) : summary ? (
         <>
-          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            <Stat
-              tone="primary"
-              label="Sales (this month)"
-              value={formatInrCompact(summary.sales.bill_amount)}
-              icon={<IndianRupee />}
-              footer={
-                <span>
-                  {summary.sales.bill_count} bill{summary.sales.bill_count === 1 ? "" : "s"} ·{" "}
-                  {formatQtyKg(summary.sales.qty_ordered_kg)}
-                </span>
-              }
-            />
-            <Stat
-              tone="success"
-              label="Purchase (this month)"
-              value={formatInrCompact(summary.purchase.bill_amount)}
-              icon={<PackagePlus />}
-              footer={
-                <span>
-                  {summary.purchase.bill_count} bill{summary.purchase.bill_count === 1 ? "" : "s"} ·{" "}
-                  {formatQtyKg(summary.purchase.qty_ordered_kg)}
-                </span>
-              }
-            />
-            <Stat
-              tone="warning"
-              label="Expenses (cash book)"
-              value={formatInrCompact(summary.expense_total)}
-              icon={<Wallet />}
-              footer={
-                <span>
-                  Excludes Self Withdrawal
-                  {monthSw > 0 ? ` · SW ${formatInrCompact(summary.self_withdrawal_total)}` : ""}
-                </span>
-              }
-            />
-            <Stat
-              tone={profitTone}
-              label="Gross profit (month)"
-              value={formatInrCompact(summary.gross_profit)}
-              icon={<TrendingUp />}
-              footer={<span>Sales − purchase − expenses (excl. SW)</span>}
-            />
-            <Stat
-              tone={netProfitTone}
-              label="Net profit (month)"
-              value={formatInrCompact(summary.net_profit)}
-              icon={<TrendingDown />}
-              footer={<span>Sales − purchase − all expenses (incl. SW)</span>}
-            />
-          </div>
+          <DashboardCollapsible
+            title="This month"
+            subtitle={`${MONTHS[month - 1]} ${year} · sales, purchase, expenses, profit`}
+            open={sectionOpen("this_month")}
+            onToggle={() => toggleSection("this_month")}
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              <Stat
+                tone="primary"
+                label="Sales (this month)"
+                value={formatInrCompact(summary.sales.bill_amount)}
+                icon={<IndianRupee />}
+                footer={
+                  <span>
+                    {summary.sales.bill_count} bill{summary.sales.bill_count === 1 ? "" : "s"} ·{" "}
+                    {formatQtyKg(summary.sales.qty_ordered_kg)}
+                  </span>
+                }
+              />
+              <Stat
+                tone="success"
+                label="Purchase (this month)"
+                value={formatInrCompact(summary.purchase.bill_amount)}
+                icon={<PackagePlus />}
+                footer={
+                  <span>
+                    {summary.purchase.bill_count} bill{summary.purchase.bill_count === 1 ? "" : "s"} ·{" "}
+                    {formatQtyKg(summary.purchase.qty_ordered_kg)}
+                  </span>
+                }
+              />
+              <Stat
+                tone="warning"
+                label="Expenses (cash book)"
+                value={formatInrCompact(summary.expense_total)}
+                icon={<Wallet />}
+                footer={
+                  <span>
+                    Excludes Self Withdrawal
+                    {monthSw > 0 ? ` · SW ${formatInrCompact(summary.self_withdrawal_total)}` : ""}
+                  </span>
+                }
+              />
+              <Stat
+                tone={profitTone}
+                label="Gross profit (month)"
+                value={formatInrCompact(summary.gross_profit)}
+                icon={<TrendingUp />}
+                footer={<span>Sales − purchase − expenses (excl. SW)</span>}
+              />
+              <Stat
+                tone={netProfitTone}
+                label="Net profit (month)"
+                value={formatInrCompact(summary.net_profit)}
+                icon={<TrendingDown />}
+                footer={<span>Sales − purchase − all expenses (incl. SW)</span>}
+              />
+            </div>
+          </DashboardCollapsible>
 
           {moneyNow && (
-            <div className="mb-6">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-subtle">
-                Money now
-              </p>
+            <DashboardCollapsible
+              title="Money now"
+              subtitle="Cash and settlement snapshot"
+              open={sectionOpen("money_now")}
+              onToggle={() => toggleSection("money_now")}
+            >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <Stat
                   tone="primary"
@@ -404,16 +438,18 @@ export default function DashboardPage() {
                   footer={<span>If both sides settled today — not profit</span>}
                 />
               </div>
-            </div>
+            </DashboardCollapsible>
           )}
 
           {fiscalYear && (
-            <Card className="mb-6">
-              <CardHeader
-                title={`${fiscalYear.label} year report`}
-                subtitle={`1 Apr ${fiscalYear.start_year} – 31 Mar ${fiscalYear.end_year} · Gross excl. Self Withdrawal · Net includes Self Withdrawal`}
-              />
-              <CardBody className="space-y-5 pt-0">
+            <DashboardCollapsible
+              title={`${fiscalYear.label} year report`}
+              subtitle={`1 Apr ${fiscalYear.start_year} – 31 Mar ${fiscalYear.end_year} · Gross excl. Self Withdrawal · Net includes Self Withdrawal`}
+              open={sectionOpen("fy_money")}
+              onToggle={() => toggleSection("fy_money")}
+            >
+            <Card className="mb-0">
+              <CardBody className="space-y-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                   <Stat
                     tone="primary"
@@ -543,7 +579,30 @@ export default function DashboardPage() {
                 </div>
               </CardBody>
             </Card>
+            </DashboardCollapsible>
           )}
+
+          {fiscalYear ? (
+            <DashboardCollapsible
+              title={`${fiscalYear.label} kg report`}
+              subtitle="Month-wise ordered kg · Graph view bar / line / pie"
+              open={sectionOpen("fy_kg")}
+              onToggle={() => toggleSection("fy_kg")}
+            >
+              <FiscalYearKgReport fiscalYear={fiscalYear} />
+            </DashboardCollapsible>
+          ) : null}
+
+          {fiscalYearCompare && fiscalYearCompare.years.length > 0 ? (
+            <DashboardCollapsible
+              title="Year-wise comparison"
+              subtitle="Current FY vs previous years · sales, purchase, gross, net"
+              open={sectionOpen("fy_compare")}
+              onToggle={() => toggleSection("fy_compare")}
+            >
+              <FiscalYearCompareReport compare={fiscalYearCompare} />
+            </DashboardCollapsible>
+          ) : null}
 
           {empty ? (
             <EmptyState
@@ -561,48 +620,50 @@ export default function DashboardPage() {
             />
           ) : (
             <>
-              <Card className="mb-6">
-                <CardHeader
-                  title={productBreakdownTitle}
-                  subtitle={
-                    productBreakdownTotals
-                      ? `Total ${formatQtyKg(productBreakdownTotals.kg)} · ${formatBags(productBreakdownTotals.bags)}`
-                      : "Ordered quantity by product and brand"
-                  }
-                  actions={
-                    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-                      <SegmentedControl
-                        ariaLabel="Bill type"
-                        value={billType}
-                        onChange={(v) => setBillType(v)}
-                        options={[
-                          { value: "sales", label: "Sales" },
-                          { value: "purchase", label: "Purchase" },
-                        ]}
+              <DashboardCollapsible
+                title={productBreakdownTitle}
+                subtitle={
+                  productBreakdownTotals
+                    ? `Total ${formatQtyKg(productBreakdownTotals.kg)} · ${formatBags(productBreakdownTotals.bags)}`
+                    : "Ordered quantity by product and brand"
+                }
+                open={sectionOpen("product_breakdown")}
+                onToggle={() => toggleSection("product_breakdown")}
+                actions={
+                  <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+                    <SegmentedControl
+                      ariaLabel="Bill type"
+                      value={billType}
+                      onChange={(v) => setBillType(v)}
+                      options={[
+                        { value: "sales", label: "Sales" },
+                        { value: "purchase", label: "Purchase" },
+                      ]}
+                    />
+                    <div className="w-full sm:w-56">
+                      <AsyncSearchCombobox
+                        value={productCustomerId}
+                        onChange={(id) => setProductCustomerId(id)}
+                        searchFn={searchCustomers}
+                        placeholder={billType === "sales" ? "All customers" : "All suppliers"}
+                        emptyText={billType === "sales" ? "No matching customer" : "No matching supplier"}
                       />
-                      <div className="w-full sm:w-56">
-                        <AsyncSearchCombobox
-                          value={productCustomerId}
-                          onChange={(id) => setProductCustomerId(id)}
-                          searchFn={searchCustomers}
-                          placeholder={billType === "sales" ? "All customers" : "All suppliers"}
-                          emptyText={billType === "sales" ? "No matching customer" : "No matching supplier"}
-                        />
-                      </div>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<BarChart3 className="h-4 w-4" />}
-                        onClick={() =>
-                          setGroupBy(groupBy === "product" ? "product_brand" : "product")
-                        }
-                      >
-                        Group: {groupBy === "product" ? "Product" : "Product + brand"}
-                      </Button>
                     </div>
-                  }
-                />
-                <CardBody className="pt-0">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<BarChart3 className="h-4 w-4" />}
+                      onClick={() =>
+                        setGroupBy(groupBy === "product" ? "product_brand" : "product")
+                      }
+                    >
+                      Group: {groupBy === "product" ? "Product" : "Product + brand"}
+                    </Button>
+                  </div>
+                }
+              >
+              <Card className="mb-0">
+                <CardBody className="pt-4">
                   <div className="overflow-x-auto">
                     <table className="v2-data-table min-w-full text-base">
                       <thead className="bg-surface-subtle text-base font-semibold uppercase tracking-wide text-ink-subtle">
@@ -696,24 +757,27 @@ export default function DashboardPage() {
                   </div>
                 </CardBody>
               </Card>
+              </DashboardCollapsible>
 
-              <Card className="mb-6">
-                <CardHeader
-                  title="Job order breakdown"
-                  subtitle={
-                    jobWork
-                      ? `${jobWork.order_count} job order${jobWork.order_count === 1 ? "" : "s"} · Ordered ${formatQtyKg(jobWork.ordered_quantity_kg)} · Received ${formatQtyKg(jobWork.received_quantity_kg)}`
-                      : "Quantities sent for job work this month"
-                  }
-                  actions={
-                    <Link to="/job-work">
-                      <Button variant="secondary" size="sm" leftIcon={<Hammer className="h-4 w-4" />}>
-                        Open job work
-                      </Button>
-                    </Link>
-                  }
-                />
-                <CardBody className="pt-0">
+              <DashboardCollapsible
+                title="Job order breakdown"
+                subtitle={
+                  jobWork
+                    ? `${jobWork.order_count} job order${jobWork.order_count === 1 ? "" : "s"} · Ordered ${formatQtyKg(jobWork.ordered_quantity_kg)} · Received ${formatQtyKg(jobWork.received_quantity_kg)}`
+                    : "Quantities sent for job work this month"
+                }
+                open={sectionOpen("job_work")}
+                onToggle={() => toggleSection("job_work")}
+                actions={
+                  <Link to="/job-work">
+                    <Button variant="secondary" size="sm" leftIcon={<Hammer className="h-4 w-4" />}>
+                      Open job work
+                    </Button>
+                  </Link>
+                }
+              >
+              <Card className="mb-0">
+                <CardBody className="pt-4">
                   <div className="overflow-x-auto">
                     <table className="v2-data-table min-w-full text-base">
                       <thead className="bg-surface-subtle text-base font-semibold uppercase tracking-wide text-ink-subtle">
@@ -782,8 +846,15 @@ export default function DashboardPage() {
                   </div>
                 </CardBody>
               </Card>
+              </DashboardCollapsible>
 
-              <div className="mb-6 grid gap-4 lg:grid-cols-2">
+              <DashboardCollapsible
+                title="Top parties and locations"
+                subtitle={`${partyTableTitle} and locations by ordered qty`}
+                open={sectionOpen("top_parties")}
+                onToggle={() => toggleSection("top_parties")}
+              >
+              <div className="grid gap-4 lg:grid-cols-2">
                 <Card>
                   <CardHeader title={partyTableTitle} subtitle="By quantity ordered" />
                   <CardBody className="pt-0">
@@ -851,6 +922,7 @@ export default function DashboardPage() {
                   </CardBody>
                 </Card>
               </div>
+              </DashboardCollapsible>
             </>
           )}
         </>

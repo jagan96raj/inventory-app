@@ -1,7 +1,7 @@
 # Inventory & Billing — Requirements (Snapshot)
 
-**Last updated:** 14 Oct 2026
-**Spec range:** v5 (bills / payments / edit) through **v17.3.33** (open-job active/inactive label, inventory Products view, reinstate completed job, delivery dialog customer header; v17.3.32 fulfillment layout + loading line); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
+**Last updated:** 23 Nov 2026
+**Spec range:** v5 (bills / payments / edit) through **v17.3.36** (dashboard collapse chrome polish + left titles; remove Powder badge from processing snapshot header; v17.3.35 break-even persist / year-wise FY); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
 **Local snapshot:** `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt`  
 **Desktop copy:** `C:\Users\Jagan Raj\Desktop\Inventory and Billing AI\inventory-app-SPEC.md.txt`  
@@ -9,6 +9,9 @@
 **Manual tests:** `TEST_PLAN.md`
 
 ## Changelog
+- **v17.3.36** — UI polish only. No API, stock, or calculation changes. (1) Dashboard collapsible sections: clearer header bar with chevron control and **Expand** / **Minimize** pill; section titles stay **left-aligned** (not centered). Collapse state still in `localStorage` (`v17.dashboard.collapsedSections`). (2) Processing job snapshot header no longer shows a **Powder** status badge when powder stock exists; powder kg still appears in the snapshot body under **Powder stock**. **Over allowance** badge unchanged. See **Spec v17.3.36** below.
+- **v17.3.35** — (1) Processing **Break even** UX: **Add line** at the bottom of each section (like bill lines); larger full-width dialog; **Save to snapshot** stores break-even ₹/kg on the processing job (`break_even_per_kg`, Alembic **064**) so the snapshot shows it until recalculated. Formula unchanged. No stock/batch/mass-balance/void changes. (2) Dashboard major blocks minimize/maximize; open/closed remembered in `localStorage` (`v17.dashboard.collapsedSections`); default expanded. (3) **Year-wise comparison**: current FY vs previous FYs (3 years) with sales ₹ + kg, purchase ₹ + kg, gross profit, net profit — table plus Graph view (bar / line / pie). Same money/kg bases and Self Withdrawal gross/net rules as today. Month selector and single-FY month tables unchanged. See **Spec v17.3.35** below.
+- **v17.3.34** — (1) Business dashboard: current-FY month-wise **sales kg** and **purchase kg** table (ordered kg on finalized non-void bills, company-scoped, same basis as month qty cards) with FY total, plus a **Graph view** (bar, line, pie) for that kg data. Existing money cards and profit math unchanged. No Alembic. (2) Processing job snapshot shows **Remaining unclean balance** = max(0, total balance return kg − total balance reprocess kg). Labels read as remaining balance, not cumulative return only. Stock movements, mass-balance allowance, and void rules unchanged. (3) Processing snapshot **Break even** opens a calculator (not persisted): Input and Salable rejection (type · kg · price · amount = kg×price, multi-line + Add line); Salable output (type · kg); break-even = (Input amounts − Rejection amounts) ÷ Salable output kg. Empty rejection → ₹0; zero output kg → “—” / clear message; empty unused Add-line rows do not count. See **Spec v17.3.34** below.
 - **v17.3.33** — (1) Processing list splits open jobs into **Active** above **Inactive** (full width, not side by side). A button on each open job moves it to the other section. The flag is saved on the job (`is_open_inactive`, Alembic 063). Existing open jobs start Active. This is a label only: it does not complete the job, void batches, or change stock. Completed jobs stay on the completed list. (2) Inventory gains a **Products** view next to Summary and Detail: one button per product that has stock; clicking it shows that product’s rows with **Owner** first, then brand, bag type, bags, kg, and location. Switching products replaces the list. Summary and Detail are unchanged. (3) A completed processing job has **Reinstate**. It uses the same void password. A wrong password does nothing. A correct password sets the job back to open under Active open jobs, clears `completed_at`, and does not void batches or reverse stock, output, waste, or balance return. If another open job already exists for the same product and brand, reinstate is blocked. The existing “void a batch reopens the job” path is unchanged. (4) Delivery/return dialog header: customer name in bold, then location, with the bill number still in the header and not repeated in the body. See **Spec v17.3.33** below.
 - **v17.3.32** — UI only. No API, calculation, stock, or save changes. (1) Lists and the delivery/return dialog show a short rotating loading line (“Data incoming” / “Weighing the books” / “Pulling the ledger”) instead of a blank area. Save buttons that already spin are unchanged. (2) Fulfillment lines (desktop table and phone cards): **Product · Brand · Bag type** on one row. Ordered, fulfilled, remaining, status, and actions unchanged. (3) Delivery/return dialog: location name sits above **Product · Brand · Bag type** (sales delivery uses the billed-from location). Bill number stays in the header and is not repeated in the body. Quantity form, dates, and save stay on the side. (4) Fulfillment bill header: **Billed from {location}** is bold and larger, directly above the customer name, and those two lines share a left edge. See **Spec v17.3.32** below.
 - **v17.3.31** — Two behavior fixes. (1) Idle logout persists last user activity (`mousemove` / `mousedown` / `keydown` / `click` / `touchstart` / `scroll`) in `localStorage` (`idle:lastActivity`). On load, if signed in and now − last activity **> 10 minutes**, `POST /api/auth/logout` and go to `/login` immediately — closing the app or locking the phone no longer resets the timer (JWT cookie is still 24h). The open-tab 10-minute check is unchanged. Background API polling is not activity. Fresh login/OTP/register stamps activity so the new session is not expired immediately. (2) Processing allowance **100 kg → 300 kg**: `PROCESSING_OUTPUT_TOLERANCE_KG` in `backend/app/services/processing/constants.py` and `frontend/src/lib/processingSummary.ts`. Submit may allow outflow up to input + 300 kg. Output percentage stays **outflow ÷ input × 100** and does **not** include the 300 kg (25000 kg in and 25000 kg out → 100%). UI copy updated. No Alembic. See **Spec v17.3.31** below.
@@ -135,8 +138,8 @@
 | Auth | v10, **v15.1**, **v15.4**, **v15.5**, **v15.6**, **v17.0.0**, **v17.3.5**, **v17.3.6**, **v17.3.28**, **v17.3.29**, **v17.3.31** | JWT httpOnly cookie; allowlist; logout revoke; login rate limit + light API rate limits; optional Turnstile on auth; password policy; no plaintext passwords; idle logout persisted across close/lock; optional hide API docs; gitleaks CI; Nginx security headers |
 | Marketing landing | **v17.3.30** | Static `landing/` for apex `rajagro.org` → CTA to `app.rajagro.org/login`; app domain unchanged |
 | Multi-tenant | **v17.0.0**–**v17.0.6** | Phase 1–5 + Profile company header; detailed address + GSTIN on `companies` |
-| Dashboard | v11.1, **v15.5.1**, **v16.0.2**, **v17.3.2**, **v17.3.5**, **v17.3.7**, **v17.3.21** | `dashboard-bundle` (+ FY, job work, Money now snapshot); expenses excl. Self Withdrawal; gross + net profit; qty-first UI; Phase 1 responsive |
-| Processing | v9–v9.4, **v14.0**, **v14.4**–**v14.7**, **v15.5.1**, **v16.0**, **v17.3.0**, **v17.3.1**, **v17.3.9**, **v17.3.31**, **v17.3.33** | list aggregates; snapshot UI; void reopen + close empty; Phase 3 responsive; mass-balance allowance **300 kg**; active/inactive open-job label; reinstate completed job without stock reversal |
+| Dashboard | v11.1, **v15.5.1**, **v16.0.2**, **v17.3.2**, **v17.3.5**, **v17.3.7**, **v17.3.21**, **v17.3.34**, **v17.3.35**, **v17.3.36** | `dashboard-bundle` (+ FY, job work, Money now snapshot); expenses excl. Self Withdrawal; gross + net profit; qty-first UI; Phase 1 responsive; FY month-wise kg + graphs; collapsible sections (left titles, Expand/Minimize); year-wise FY comparison |
+| Processing | v9–v9.4, **v14.0**, **v14.4**–**v14.7**, **v15.5.1**, **v16.0**, **v17.3.0**, **v17.3.1**, **v17.3.9**, **v17.3.31**, **v17.3.33**, **v17.3.34**, **v17.3.35**, **v17.3.36** | list aggregates; snapshot UI; void reopen + close empty; Phase 3 responsive; mass-balance allowance **300 kg**; active/inactive; reinstate; remaining unclean balance; break-even ₹/kg on snapshot; no Powder header badge |
 | Payments | v5.1–v5.4, v12.12, v13.2, **v17.2.1**–**v17.2.4**, **v17.3.4**, **v17.3.8**, **v17.3.27** | `account_id` money account; void + set-off; customer pay-balance FIFO; newest-first list + just-recorded highlight; Phase 2 responsive |
 | Bills | v5.5, v12.4, v12.7, v12.10–v12.14, v12.22, v13.2, **v14.0**, **v14.5.1**, **v17.0.7**, **v17.3.0**, **v17.3.4**, **v17.3.7**, **v17.3.24**, **v17.3.25**, **v17.3.26** | sales lines: `stock_source`; notes; list `product_id` filter; form UX; Phase 1 responsive; stock hints; over-on-hand submit |
 | Fulfillment | v6–v6.2, v12.5, v12.12, v13.2, **v14.0**, **v14.5.2**, **v17.3.0**, **v17.3.9**, **v17.3.32**, **v17.3.33** | deliver/return; audit log; product + brand filters on bills list; Phase 3 responsive; line identity on one row; billed-from above customer; dialog header is bold customer, then location, bill number in the header |
@@ -3405,6 +3408,77 @@ No migrations. No business rule changes. `submit_batch` / `complete_job` accept 
 **Ops (Lightsail):** Postgres must be the Compose service `db` (override `POSTGRES_COMPOSE_SERVICE`). `pg_dump` is the image binary (`postgres:16-alpine`). The API process user must be able to run `docker compose exec` and `docker compose cp` against that project. No Alembic migration.
 
 **Unchanged:** Daily scheduled backups (v16.0.8); no in-app restore.
+
+## Spec v17.3.36 — Dashboard collapse chrome + snapshot header polish
+
+**Goal:** UI-only polish after v17.3.35. No API, Alembic, stock, bill totals, FIFO, or calculation changes.
+
+### What changed
+1. **Dashboard collapsible sections.** Header is a rounded bar with a chevron control and an **Expand** / **Minimize** pill. Titles and subtitles stay **left-aligned** in the left corner; the control sits on the right. Open/closed state still uses `localStorage` key `v17.dashboard.collapsedSections` (default expanded).
+2. **Processing job snapshot header.** Removed the green **Powder** status badge that appeared when active batches had powder kg. Powder quantity remains in the snapshot body as **Powder stock**. **Over allowance** still shows in the header when relevant.
+
+### What did not change
+- Year-wise FY comparison, FY kg report, break-even formula/persistence, remaining unclean balance, money cards, profit math.
+
+## Spec v17.3.35 — Break-even UX, dashboard collapse, year-wise FY comparison
+
+**Goal:** Three improvements on top of v17.3.34. Stock math, bill totals, FIFO, mass-balance allowance, void rules, and this-month / single-FY month tables stay as they are.
+
+### What changed
+
+#### 1) Processing Break even UX + persist ₹/kg
+- **Add line** sits at the **bottom** of Input, Salable rejection, and Salable output (same pattern as bill lines).
+- Dialog uses a larger Modal (`full` width) so the three sections are comfortable.
+- **Save to snapshot** posts `POST /api/operations/processing/{id}/break-even` with `{ break_even_per_kg }` (null when output kg is 0).
+- Column `processing_jobs.break_even_per_kg` (Numeric 14,4, nullable) — Alembic **064** (`064_spec_v17335_break_even`).
+- Job snapshot shows **Break-even / kg** from that saved value. It changes only when the user opens Break even and saves again. Refresh keeps the last value.
+- Formula unchanged: `(Input amounts − Rejection amounts) / Salable output kg`; empty rejection = ₹0; zero output kg → “—” / null saved.
+
+#### 2) Dashboard collapsible sections
+- Major blocks can minimize/maximize: this month, Money now, FY money report, FY kg report, year-wise comparison, product breakdown, job work, top parties/locations.
+- Collapsed IDs stored in `localStorage` key `v17.dashboard.collapsedSections`. First visit: all expanded.
+
+#### 3) Year-wise FY comparison
+- `dashboard-bundle` includes `fiscal_year_compare` (current FY + previous 2 years, newest first).
+- Each row: sales ₹, sales kg, purchase ₹, purchase kg, gross profit, net profit (same bases as FY cards / ordered kg; gross excl. Self Withdrawal; net includes Self Withdrawal — v17.3.5).
+- Table first; Graph view bar / line / pie (pie picks a metric: sales / purchase / gross / net).
+- Month selector and single-FY month-wise money/kg tables unchanged.
+
+### What did not change
+- Stock movements, batches, mass-balance allowance, void rules.
+- Month money cards and profit formulas.
+- Break-even remains a calculator of costs entered by the user — it does not write inventory or bills beyond the single `break_even_per_kg` field.
+
+## Spec v17.3.34 — FY kg report, remaining unclean balance, break-even calculator
+
+**Goal:** Three improvements. Money cards / profit math, stock movements, mass-balance allowance, void rules, bill totals, and FIFO are unchanged. No Alembic.
+
+### 1) Dashboard FY kg report + graphs
+- On the business dashboard, after the existing FY money year report, show a **kg report** for the current financial year (1 Apr–31 Mar of the selected month’s FY).
+- Month-wise table: **Sales kg** and **Purchase kg** per FY month, plus **FY total**.
+- Basis: ordered kg on finalized non-void bills, company-scoped — the same basis as the month sales/purchase qty cards (`qty_ordered_kg` from bill lines).
+- Fiscal year month rows in `get_fiscal_year_summary` / `FiscalYearMonthRow` include `sales_qty_ordered_kg` and `purchase_qty_ordered_kg`.
+- Table first. A **Graph view** control switches chart type for the same data: **bar**, **line** (month-wise sales vs purchase kg), and **pie** (FY total sales kg vs purchase kg).
+- Existing money cards, Self Withdrawal split, and gross/net profit formulas are unchanged.
+
+### 2) Processing snapshot — remaining unclean balance
+- Job snapshot metric label: **Remaining unclean balance**.
+- Formula: `remaining = max(0, total balance return kg − total balance_reprocess kg)`.
+- Examples: return 100 and reprocess 100 → **0 kg**; return 100 and reprocess 80 → **20 kg**.
+- Uses the same numbers already in the job summary (`total_balance_return_kg`, `total_balance_reprocess_kg` / `job_available_reprocess_kg`). Hover can still show recent return entries and the formula.
+- What did not change: stock movements, mass-balance allowance (300 kg), void rules, complete flow.
+
+### 3) Processing Break even calculator
+- Snapshot control **Break even** opens a modal for that job (calculator only — results are not written to stock, bills, or the database).
+- Types in the dropdowns come from types present on this job’s snapshot (fresh input, balance return/reprocess/remaining when > 0, each output brand, powder, waste, misc when present). Selecting a type prefills its snapshot kg (editable).
+- **Section A — Input** (multi-line + Add line): type · total kg · price · amount = kg × price.
+- **Section B — Salable rejection output** (same 4 columns). If the user adds no filled lines, rejection total = ₹0.
+- **Section C — Salable output** (multi-line + Add line): type · total kg only.
+- Break-even cost per kg of salable output:
+  - `(sum of Input amounts − sum of Salable rejection amounts) / (sum of Salable output kg)`
+- Empty unused Add-line rows do not count.
+- Salable output kg = 0 → show **—** / clear message; never divide by zero.
+- Empty rejection section → break-even = Input total / Salable output kg.
 
 ## Spec v17.3.33 — Open-job label, inventory products, reinstate, delivery header
 

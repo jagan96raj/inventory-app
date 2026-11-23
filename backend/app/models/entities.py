@@ -619,6 +619,8 @@ class ProcessingJob(Base):
     is_open_inactive: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false"), nullable=False
     )
+    # Last confirmed break-even ₹/kg from the calculator (Spec v17.3.35). Null until saved.
+    break_even_per_kg: Mapped[Decimal | None] = mapped_column(Numeric(14, 4), nullable=True)
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     output_allocation_mode: Mapped[ProcessingOutputAllocationMode | None] = mapped_column(

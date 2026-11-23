@@ -26,6 +26,7 @@ from app.schemas import (
     ProcessingJobListItemOut,
     ProcessingJobOut,
     ProcessingJobPageOut,
+    ProcessingBreakEvenIn,
     ProcessingOpenSectionIn,
     ProductTransferCreate,
     ProductTransferOut,
@@ -55,6 +56,7 @@ from app.services.processing import (
     reinstate_processing_job,
     serialize_processing_job,
     serialize_processing_job_list_item,
+    set_break_even_per_kg,
     set_open_job_inactive,
     submit_batch,
     void_processing_batch,
@@ -507,6 +509,37 @@ def post_processing_open_section(
             msg = str(e)
             raise HTTPException(404 if "not found" in msg.lower() else 400, msg) from e
         return serialize_processing_job_list_item(job, db), 200
+
+    return run_idempotent_mutation(db, user, idempotency_key, route_key, request_hash, execute)
+
+
+@router.post(
+    "/processing/{job_id}/break-even",
+    response_model=ProcessingJobOut,
+    dependencies=PROCESSING_MANAGE,
+)
+def post_processing_break_even(
+    job_id: int,
+    body: ProcessingBreakEvenIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    idempotency_key: str = Depends(require_idempotency_key),
+):
+    route_key = f"POST /api/operations/processing/{job_id}/break-even"
+    request_hash = hash_pydantic_body(body)
+
+    def execute():
+        try:
+            job = set_break_even_per_kg(
+                db,
+                job_id,
+                company_id=company_id_for_user(user),
+                break_even_per_kg=body.break_even_per_kg,
+            )
+        except ValueError as e:
+            msg = str(e)
+            raise HTTPException(404 if "not found" in msg.lower() else 400, msg) from e
+        return serialize_processing_job(job, db=db), 200
 
     return run_idempotent_mutation(db, user, idempotency_key, route_key, request_hash, execute)
 

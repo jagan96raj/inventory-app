@@ -631,6 +631,7 @@ export type ProcessingJob = {
   input_brand_name?: string;
   status: "open" | "completed";
   is_open_inactive?: boolean;
+  break_even_per_kg?: string | null;
   opened_at: string;
   completed_at: string | null;
   batches?: ProcessingBatch[];
@@ -701,6 +702,8 @@ export type FiscalYearMonthRow = {
   month: number;
   sales_amount: string;
   purchase_amount: string;
+  sales_qty_ordered_kg: string;
+  purchase_qty_ordered_kg: string;
   expense_total: string;
   self_withdrawal_total: string;
   gross_profit: string;
@@ -837,10 +840,27 @@ export type SalesLocationRow = {
 
 export type SalesByLocation = { rows: SalesLocationRow[] };
 
+export type FiscalYearCompareRow = {
+  start_year: number;
+  end_year: number;
+  label: string;
+  sales_amount: string;
+  sales_qty_ordered_kg: string;
+  purchase_amount: string;
+  purchase_qty_ordered_kg: string;
+  gross_profit: string;
+  net_profit: string;
+};
+
+export type FiscalYearCompare = {
+  years: FiscalYearCompareRow[];
+};
+
 export type DashboardBundle = {
   summary: BusinessSummary;
   compare: BusinessCompare;
   fiscal_year: FiscalYearSummary;
+  fiscal_year_compare?: FiscalYearCompare;
   daily: DailyBillAmounts;
   by_product: SalesByProduct;
   by_customer: SalesByCustomer;

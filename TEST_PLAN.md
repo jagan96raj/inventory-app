@@ -1,8 +1,25 @@
 # Manual test plan
 
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
-**Last updated:** 14 Oct 2026 — covers Spec v5.4 through **v17.3.33**; backend v12.21 + v12.22  
+**Last updated:** 23 Nov 2026 — covers Spec v5.4 through **v17.3.36**; backend v12.21 + v12.22  
 **Full spec:** `REQUIREMENTS.md` · Desktop: `inventory-app-SPEC.md.txt` · Local: `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt` · Repo: `inventory-app-SPEC.md.txt`
+
+## v17.3.36 — Dashboard collapse chrome + snapshot header polish
+
+1. Dashboard: collapsed and expanded section headers show the title on the **left**; **Expand** / **Minimize** on the right. Headers are not centered. Collapse still remembers after refresh.
+2. Processing job with powder stock: snapshot header has **no** Powder badge. Body still shows **Powder stock** kg. Over allowance still appears when the job is over allowance.
+
+## v17.3.35 — Break-even UX, dashboard collapse, year-wise FY comparison
+
+1. Processing job → **Break even**: **Add line** is under each section (Input, Salable rejection, Salable output). Dialog is wide. Enter input + output kg → Save to snapshot → snapshot shows **Break-even / kg**. Refresh: value still there. Open again, change numbers, Save: snapshot updates. Stock/batches unchanged.
+2. Dashboard: collapse **This month**, **FY year report**, **FY kg report**, **Year-wise comparison** (and other long blocks). Refresh: collapsed state remembered. Expand again.
+3. Dashboard **Year-wise comparison**: table shows current FY and previous FYs with sales ₹/kg, purchase ₹/kg, gross, net. Switch Graph view Bar / Line / Pie. Month selector and this-month cards still work; single-FY month tables still work.
+
+## v17.3.34 — FY kg report, remaining unclean balance, break-even
+
+1. Dashboard: under the FY money report, open the FY kg report. Month rows show sales kg and purchase kg; footer shows FY totals matching the month qty-card basis (ordered kg on finalized non-void bills). Switch Graph view to **Bar**, **Line**, and **Pie** — charts update for the same kg data. Money cards and profit figures are unchanged.
+2. Processing job with balance return 100 kg and reprocess 100 kg: snapshot **Remaining unclean balance** shows **0 kg**. With return 100 and reprocess 80: shows **20 kg**. Label reads remaining balance (not cumulative return only). Stock and mass-balance allowance unchanged.
+3. On a processing job snapshot, open **Break even**. Add Input lines (type, kg, price) and Salable output kg → break-even = input total ÷ output kg when rejection is empty. Add Salable rejection lines → break-even = (input − rejection) ÷ output kg. With salable output kg = 0, result shows **—**. Closing the dialog does not change stock, bills, or saved job data. Empty unused Add-line rows do not count.
 
 ## v17.3.33 — Open-job label, inventory products, reinstate, delivery header
 

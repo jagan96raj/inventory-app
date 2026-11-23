@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   ArrowLeft,
   ArrowUpFromLine,
+  Calculator,
   CheckCircle2,
   Layers,
   Plus,
@@ -13,6 +14,7 @@ import {
   Ban,
   Eye,
 } from "lucide-react";
+import ProcessingBreakEvenDialog from "../components/processing/ProcessingBreakEvenDialog";
 import {
   api,
   bookSettingsApi,
@@ -51,7 +53,7 @@ import { VoidPill } from "../components/ui/StatusPill";
 import SegmentedControl from "../components/ui/SegmentedControl";
 import { cn } from "../lib/cn";
 import { calcPreviewTotalKg, isLooseBagType } from "../lib/bagType";
-import { formatDate, formatDateTime, formatQtyKg } from "../lib/format";
+import { formatDate, formatDateTime, formatInr, formatQtyKg } from "../lib/format";
 import {
   computeMassBalance,
   PROCESSING_OUTPUT_TOLERANCE_KG,
@@ -468,6 +470,7 @@ export default function ProcessingJobPage() {
   const [completeAuthError, setCompleteAuthError] = useState("");
   const [reinstateOpen, setReinstateOpen] = useState(false);
   const [reinstateAuthError, setReinstateAuthError] = useState("");
+  const [breakEvenOpen, setBreakEvenOpen] = useState(false);
   const [voidBatchTarget, setVoidBatchTarget] = useState<ProcessingBatch | null>(null);
   const [voidBatchAuthError, setVoidBatchAuthError] = useState("");
   const [inputMixConfirmOpen, setInputMixConfirmOpen] = useState(false);
@@ -2457,6 +2460,8 @@ export default function ProcessingJobPage() {
                 summary={summary}
                 massBalance={committedMassBalance}
                 batches={activeProcessingBatches(allBatches)}
+                onBreakEven={() => setBreakEvenOpen(true)}
+                breakEvenPerKg={job.break_even_per_kg}
               />
             ) : null}
           </div>
@@ -2480,11 +2485,26 @@ export default function ProcessingJobPage() {
                 summary={summary}
                 massBalance={committedMassBalance}
                 batches={activeProcessingBatches(allBatches)}
+                onBreakEven={() => setBreakEvenOpen(true)}
+                breakEvenPerKg={job.break_even_per_kg}
               />
             </div>
           </div>
         ) : null}
       </div>
+
+      {job && summary ? (
+        <ProcessingBreakEvenDialog
+          open={breakEvenOpen}
+          onClose={() => setBreakEvenOpen(false)}
+          job={job}
+          summary={summary}
+          onSaved={(updated) => {
+            setJob(updated);
+            setSuccess("Break-even saved on the job snapshot.");
+          }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={inputMixConfirmOpen}
@@ -2904,9 +2924,11 @@ function formatBalanceReturnSecondary(entry: RecentBalanceReturnEntry): string {
 function SummarySidebarBody({
   summary,
   batches,
+  breakEvenPerKg,
 }: {
   summary: ProcessingJobSummary;
   batches: ProcessingBatch[];
+  breakEvenPerKg?: string | null;
 }) {
   const counts = computeProcessingEntryCounts(batches);
   const outputLinesByBrand = computeOutputLineCountsByBrand(batches);
@@ -2919,7 +2941,9 @@ function SummarySidebarBody({
   const recentMisc = lastMiscEntries(batches, 5);
   const recentPowder = lastPowderEntries(batches, 5);
   const recentBalanceReturns = lastBalanceReturnEntries(batches, 5);
-  const latestBalanceReturn = recentBalanceReturns[0] ?? null;
+  const remainingUncleanKg = jobAvailableReprocessKg(summary);
+  const totalReturnKg = Number(summary.total_balance_return_kg ?? 0);
+  const totalReprocessKg = Number(summary.total_balance_reprocess_kg ?? 0);
 
   const freshValue =
     summary.fresh_input_bags && summary.fresh_input_bags > 0
@@ -2930,18 +2954,25 @@ function SummarySidebarBody({
     <div className="space-y-2.5">
       <SummaryMetricRow label="Fresh in" value={freshValue} entryCount={counts.freshInputLines} tone="primary" />
       <SnapshotRecentHover
-        title="Balance return"
-        items={recentBalanceReturns.map((entry) => ({
-          key: entry.key,
-          primary: formatBalanceReturnPrimary(entry),
-          secondary: formatBalanceReturnSecondary(entry),
-        }))}
+        title="Remaining unclean balance"
+        items={[
+          {
+            key: "formula",
+            primary: `${formatQtyKg(remainingUncleanKg)} remaining`,
+            secondary: `max(0, return ${formatQtyKg(totalReturnKg)} − reprocess ${formatQtyKg(totalReprocessKg)})`,
+          },
+          ...recentBalanceReturns.map((entry) => ({
+            key: entry.key,
+            primary: formatBalanceReturnPrimary(entry),
+            secondary: formatBalanceReturnSecondary(entry),
+          })),
+        ]}
       >
         <SummaryMetricRow
-          label="Balance return"
-          value={formatQtyKg(latestBalanceReturn?.quantityKg ?? 0)}
+          label="Remaining unclean balance"
+          value={formatQtyKg(remainingUncleanKg)}
           entryCount={counts.balanceReturnLines}
-          tone={latestBalanceReturn ? "warning" : "neutral"}
+          tone={remainingUncleanKg > 0 ? "warning" : "neutral"}
         />
       </SnapshotRecentHover>
 
@@ -3024,6 +3055,15 @@ function SummarySidebarBody({
           <SummaryMetricRow label="Misc" value={formatQtyKg(miscKg)} tone="muted" />
         </SnapshotRecentHover>
         <SummaryMetricRow label="Total loss" value={formatQtyKg(lossKg)} tone="warning" />
+        <SummaryMetricRow
+          label="Break-even / kg"
+          value={
+            breakEvenPerKg != null && breakEvenPerKg !== ""
+              ? formatInr(breakEvenPerKg)
+              : "—"
+          }
+          tone={breakEvenPerKg != null && breakEvenPerKg !== "" ? "primary" : "muted"}
+        />
       </div>
     </div>
   );
@@ -3034,14 +3074,17 @@ function SummarySidebar({
   massBalance,
   batches,
   layout = "both",
+  onBreakEven,
+  breakEvenPerKg,
 }: {
   summary: ProcessingJobSummary;
   massBalance: ReturnType<typeof computeMassBalance>;
   batches: ProcessingBatch[];
   layout?: "mobile" | "desktop" | "both";
+  onBreakEven?: () => void;
+  breakEvenPerKg?: string | null;
 }) {
   const warn = massBalance.allowanceRemainingKg < 0;
-  const powderKg = totalPowderKgFromBatches(batches);
 
   const shellClass = cn(
     "relative overflow-hidden rounded-2xl border v2-glass shadow-soft",
@@ -3049,6 +3092,22 @@ function SummarySidebar({
       ? "border-warning-300/60 bg-gradient-to-b from-warning-50/45 via-surface/95 to-surface dark:border-warning-700/50 dark:from-warning-950/25 dark:via-surface/95 dark:to-surface"
       : "border-primary-200/60 bg-gradient-to-b from-primary-50/40 via-surface/95 to-primary-50/30 dark:border-primary-800/40 dark:from-primary-950/20 dark:via-surface/95 dark:to-primary-950/15"
   );
+
+  const breakEvenButton = onBreakEven ? (
+    <Button
+      type="button"
+      size="sm"
+      variant="secondary"
+      leftIcon={<Calculator className="h-3.5 w-3.5" />}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onBreakEven();
+      }}
+    >
+      Break even
+    </Button>
+  ) : null;
 
   const header = (
     <div className="flex items-start justify-between gap-2 border-b border-line/50 px-3 py-2.5">
@@ -3061,19 +3120,20 @@ function SummarySidebar({
           <p className="truncate text-xs text-ink-muted">Active batches only</p>
         </div>
       </div>
-      {warn ? (
-        <Badge tone="warning" size="sm">
-          Over allowance
-        </Badge>
-      ) : powderKg > 0 ? (
-        <Badge tone="success" size="sm">
-          Powder
-        </Badge>
-      ) : null}
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        {breakEvenButton}
+        {warn ? (
+          <Badge tone="warning" size="sm">
+            Over allowance
+          </Badge>
+        ) : null}
+      </div>
     </div>
   );
 
-  const body = <SummarySidebarBody summary={summary} batches={batches} />;
+  const body = (
+    <SummarySidebarBody summary={summary} batches={batches} breakEvenPerKg={breakEvenPerKg} />
+  );
 
   return (
     <>
@@ -3081,17 +3141,20 @@ function SummarySidebar({
       <details className={cn("group lg:hidden", shellClass)}>
         <summary className="cursor-pointer list-none px-4 py-3 marker:content-none [&::-webkit-details-marker]:hidden">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-md">
-          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-md">
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
               <span className="truncate whitespace-nowrap text-sm font-semibold text-ink">Job snapshot</span>
             </div>
             <span className="text-sm text-ink-muted group-open:hidden">Tap to expand</span>
             <span className="hidden text-sm text-ink-muted group-open:inline">Tap to collapse</span>
           </div>
         </summary>
-        <div className="border-t border-line/50 px-4 py-4">{body}</div>
+        <div className="space-y-3 border-t border-line/50 px-4 py-4">
+          {breakEvenButton}
+          {body}
+        </div>
       </details>
       )}
 

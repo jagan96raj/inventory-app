@@ -270,7 +270,9 @@ def get_business_summary(db: Session, year: int, month: int, company_id: int = 1
     }
 
 
-def get_fiscal_year_summary(db: Session, start_year: int, company_id: int = 1) -> dict:
+def get_fiscal_year_summary(
+    db: Session, start_year: int, company_id: int = 1, *, include_months: bool = True
+) -> dict:
     """April–March fiscal year: sales, purchase, expense (excl SW), gross/net profit."""
     if start_year < 2000 or start_year > 2100:
         raise ValueError("fiscal year start must be between 2000 and 2100")
@@ -286,28 +288,31 @@ def get_fiscal_year_summary(db: Session, start_year: int, company_id: int = 1) -
     )
 
     months: list[dict] = []
-    for y, m in fiscal_year_months(start_year):
-        m_sales = _month_bill_totals(db, y, m, BillType.sales, company_id)
-        m_purchase = _month_bill_totals(db, y, m, BillType.purchase, company_id)
-        m_expense, m_sw = _month_expense_breakdown(db, y, m, company_id)
-        m_gross, m_net = _profit_from_parts(
-            m_sales["bill_amount"],
-            m_purchase["bill_amount"],
-            m_expense,
-            m_sw,
-        )
-        months.append(
-            {
-                "year": y,
-                "month": m,
-                "sales_amount": m_sales["bill_amount"],
-                "purchase_amount": m_purchase["bill_amount"],
-                "expense_total": m_expense,
-                "self_withdrawal_total": m_sw,
-                "gross_profit": m_gross,
-                "net_profit": m_net,
-            }
-        )
+    if include_months:
+        for y, m in fiscal_year_months(start_year):
+            m_sales = _month_bill_totals(db, y, m, BillType.sales, company_id)
+            m_purchase = _month_bill_totals(db, y, m, BillType.purchase, company_id)
+            m_expense, m_sw = _month_expense_breakdown(db, y, m, company_id)
+            m_gross, m_net = _profit_from_parts(
+                m_sales["bill_amount"],
+                m_purchase["bill_amount"],
+                m_expense,
+                m_sw,
+            )
+            months.append(
+                {
+                    "year": y,
+                    "month": m,
+                    "sales_amount": m_sales["bill_amount"],
+                    "purchase_amount": m_purchase["bill_amount"],
+                    "sales_qty_ordered_kg": m_sales["qty_ordered_kg"],
+                    "purchase_qty_ordered_kg": m_purchase["qty_ordered_kg"],
+                    "expense_total": m_expense,
+                    "self_withdrawal_total": m_sw,
+                    "gross_profit": m_gross,
+                    "net_profit": m_net,
+                }
+            )
 
     return {
         "start_year": start_year,
@@ -323,6 +328,33 @@ def get_fiscal_year_summary(db: Session, start_year: int, company_id: int = 1) -
         "net_profit": net_profit,
         "months": months,
     }
+
+
+def get_fiscal_year_compare(
+    db: Session, current_start_year: int, company_id: int = 1, *, years: int = 3
+) -> dict:
+    """Current FY plus previous years (totals only). Newest first."""
+    count = max(2, min(years, 5))
+    rows: list[dict] = []
+    for i in range(count):
+        start = current_start_year - i
+        if start < 2000:
+            break
+        fy = get_fiscal_year_summary(db, start, company_id, include_months=False)
+        rows.append(
+            {
+                "start_year": fy["start_year"],
+                "end_year": fy["end_year"],
+                "label": fy["label"],
+                "sales_amount": fy["sales"]["bill_amount"],
+                "sales_qty_ordered_kg": fy["sales"]["qty_ordered_kg"],
+                "purchase_amount": fy["purchase"]["bill_amount"],
+                "purchase_qty_ordered_kg": fy["purchase"]["qty_ordered_kg"],
+                "gross_profit": fy["gross_profit"],
+                "net_profit": fy["net_profit"],
+            }
+        )
+    return {"years": rows}
 def _business_compare_from_totals(
     cur_sales: dict,
     cur_purchase: dict,
@@ -392,6 +424,7 @@ def get_dashboard_bundle(
         "summary": summary,
         "compare": compare,
         "fiscal_year": get_fiscal_year_summary(db, fy_start, company_id),
+        "fiscal_year_compare": get_fiscal_year_compare(db, fy_start, company_id, years=3),
         "daily": get_daily_bill_amounts(db, year, month, company_id),
         "by_product": get_bills_by_product(
             db, year, month, bill_type, group_by, company_id, customer_id=customer_id

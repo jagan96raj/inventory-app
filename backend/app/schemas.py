@@ -838,6 +838,12 @@ class ProcessingOpenSectionIn(BaseModel):
     inactive: bool
 
 
+class ProcessingBreakEvenIn(BaseModel):
+    """Last confirmed calculator result. Null clears the saved snapshot value."""
+
+    break_even_per_kg: Decimal | None = None
+
+
 class ProcessingInputLineOut(BaseModel):
     id: int
     location_id: int
@@ -996,6 +1002,7 @@ class ProcessingJobOut(BaseModel):
     input_brand_name: str | None = None
     status: Literal["open", "completed"]
     is_open_inactive: bool = False
+    break_even_per_kg: Decimal | None = None
     opened_at: datetime
     completed_at: datetime | None = None
     batches: list[ProcessingBatchOut] = []
@@ -1436,6 +1443,8 @@ class FiscalYearMonthRowOut(BaseModel):
     month: int
     sales_amount: Decimal
     purchase_amount: Decimal
+    sales_qty_ordered_kg: Decimal = Decimal("0.000")
+    purchase_qty_ordered_kg: Decimal = Decimal("0.000")
     expense_total: Decimal
     self_withdrawal_total: Decimal = Decimal("0.00")
     gross_profit: Decimal
@@ -1507,10 +1516,27 @@ class MoneyNowOut(BaseModel):
     after_settlement: Decimal
 
 
+class FiscalYearCompareRowOut(BaseModel):
+    start_year: int
+    end_year: int
+    label: str
+    sales_amount: Decimal
+    sales_qty_ordered_kg: Decimal
+    purchase_amount: Decimal
+    purchase_qty_ordered_kg: Decimal
+    gross_profit: Decimal
+    net_profit: Decimal
+
+
+class FiscalYearCompareOut(BaseModel):
+    years: list[FiscalYearCompareRowOut] = []
+
+
 class DashboardBundleOut(BaseModel):
     summary: BusinessSummaryOut
     compare: BusinessCompareOut
     fiscal_year: FiscalYearSummaryOut
+    fiscal_year_compare: FiscalYearCompareOut = FiscalYearCompareOut()
     daily: DailyBillAmountsOut
     by_product: SalesByProductOut
     by_customer: SalesByCustomerOut

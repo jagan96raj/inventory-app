@@ -362,6 +362,7 @@ def serialize_processing_job(
         "input_brand_name": row.input_brand.name if row.input_brand else None,
         "status": row.status.value,
         "is_open_inactive": bool(row.is_open_inactive),
+        "break_even_per_kg": row.break_even_per_kg,
         "opened_at": row.opened_at,
         "completed_at": row.completed_at,
         "batches": batches,
