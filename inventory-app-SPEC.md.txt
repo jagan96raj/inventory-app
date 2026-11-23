@@ -1,7 +1,7 @@
 # Inventory & Billing — Requirements (Snapshot)
 
 **Last updated:** 23 Nov 2026
-**Spec range:** v5 (bills / payments / edit) through **v17.3.36** (dashboard collapse chrome polish + left titles; remove Powder badge from processing snapshot header; v17.3.35 break-even persist / year-wise FY); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
+**Spec range:** v5 (bills / payments / edit) through **v17.3.36** (cash book note truncate/expand; open-job footer; dashboard chevron center; break-even used/unused colours; reinstate + history layout polish; Powder badge removed; v17.3.35 break-even persist / year-wise FY); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
 **Local snapshot:** `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt`  
 **Desktop copy:** `C:\Users\Jagan Raj\Desktop\Inventory and Billing AI\inventory-app-SPEC.md.txt`  
@@ -9,7 +9,7 @@
 **Manual tests:** `TEST_PLAN.md`
 
 ## Changelog
-- **v17.3.36** — UI polish only. No API, stock, or calculation changes. (1) Dashboard collapsible sections: clearer header bar with chevron control and **Expand** / **Minimize** pill; section titles stay **left-aligned** (not centered). Collapse state still in `localStorage` (`v17.dashboard.collapsedSections`). (2) Processing job snapshot header no longer shows a **Powder** status badge when powder stock exists; powder kg still appears in the snapshot body under **Powder stock**. **Over allowance** badge unchanged. See **Spec v17.3.36** below.
+- **v17.3.36** — UI polish only. No API, stock, void, filter, totals, or calculation changes. (1) **Cash book notes:** one truncated line with ellipsis (e.g. `jagan 500,sara…`); click expands in place; click again collapses. No “View note” button/modal. (2) **Open processing job** dialog: Cancel and Open job on one horizontal footer row. (3) **Dashboard collapse chevron** vertically centered in the section header; titles left-aligned; `localStorage` `v17.dashboard.collapsedSections` unchanged. (4) **Break even calculator:** filled (used) lines green, empty unused lines amber; each snapshot type can be picked only once (already-used options disabled). Formula/persist unchanged. (5) **Reinstate / history layout:** completed job header Reinstate aligns with Back as matching pills; Processing history Output kg stays on one line; Actions (Reinstate · View) in a reserved column so buttons do not overlap Output kg. (6) Processing snapshot header: no **Powder** badge; powder kg still under **Powder stock**. See **Spec v17.3.36** below.
 - **v17.3.35** — (1) Processing **Break even** UX: **Add line** at the bottom of each section (like bill lines); larger full-width dialog; **Save to snapshot** stores break-even ₹/kg on the processing job (`break_even_per_kg`, Alembic **064**) so the snapshot shows it until recalculated. Formula unchanged. No stock/batch/mass-balance/void changes. (2) Dashboard major blocks minimize/maximize; open/closed remembered in `localStorage` (`v17.dashboard.collapsedSections`); default expanded. (3) **Year-wise comparison**: current FY vs previous FYs (3 years) with sales ₹ + kg, purchase ₹ + kg, gross profit, net profit — table plus Graph view (bar / line / pie). Same money/kg bases and Self Withdrawal gross/net rules as today. Month selector and single-FY month tables unchanged. See **Spec v17.3.35** below.
 - **v17.3.34** — (1) Business dashboard: current-FY month-wise **sales kg** and **purchase kg** table (ordered kg on finalized non-void bills, company-scoped, same basis as month qty cards) with FY total, plus a **Graph view** (bar, line, pie) for that kg data. Existing money cards and profit math unchanged. No Alembic. (2) Processing job snapshot shows **Remaining unclean balance** = max(0, total balance return kg − total balance reprocess kg). Labels read as remaining balance, not cumulative return only. Stock movements, mass-balance allowance, and void rules unchanged. (3) Processing snapshot **Break even** opens a calculator (not persisted): Input and Salable rejection (type · kg · price · amount = kg×price, multi-line + Add line); Salable output (type · kg); break-even = (Input amounts − Rejection amounts) ÷ Salable output kg. Empty rejection → ₹0; zero output kg → “—” / clear message; empty unused Add-line rows do not count. See **Spec v17.3.34** below.
 - **v17.3.33** — (1) Processing list splits open jobs into **Active** above **Inactive** (full width, not side by side). A button on each open job moves it to the other section. The flag is saved on the job (`is_open_inactive`, Alembic 063). Existing open jobs start Active. This is a label only: it does not complete the job, void batches, or change stock. Completed jobs stay on the completed list. (2) Inventory gains a **Products** view next to Summary and Detail: one button per product that has stock; clicking it shows that product’s rows with **Owner** first, then brand, bag type, bags, kg, and location. Switching products replaces the list. Summary and Detail are unchanged. (3) A completed processing job has **Reinstate**. It uses the same void password. A wrong password does nothing. A correct password sets the job back to open under Active open jobs, clears `completed_at`, and does not void batches or reverse stock, output, waste, or balance return. If another open job already exists for the same product and brand, reinstate is blocked. The existing “void a batch reopens the job” path is unchanged. (4) Delivery/return dialog header: customer name in bold, then location, with the bill number still in the header and not repeated in the body. See **Spec v17.3.33** below.
@@ -3409,16 +3409,33 @@ No migrations. No business rule changes. `submit_batch` / `complete_job` accept 
 
 **Unchanged:** Daily scheduled backups (v16.0.8); no in-app restore.
 
-## Spec v17.3.36 — Dashboard collapse chrome + snapshot header polish
+## Spec v17.3.36 — Cash book notes, open-job footer, dashboard chevron, break-even colours, reinstate/history layout
 
-**Goal:** UI-only polish after v17.3.35. No API, Alembic, stock, bill totals, FIFO, or calculation changes.
+**Goal:** UI-only polish after v17.3.35. No API, Alembic, stock, bill totals, FIFO, cash-book void/filter/totals, reinstate rules, or break-even formula/persistence changes.
 
 ### What changed
-1. **Dashboard collapsible sections.** Header is a rounded bar with a chevron control and an **Expand** / **Minimize** pill. Titles and subtitles stay **left-aligned** in the left corner; the control sits on the right. Open/closed state still uses `localStorage` key `v17.dashboard.collapsedSections` (default expanded).
-2. **Processing job snapshot header.** Removed the green **Powder** status badge that appeared when active batches had powder kg. Powder quantity remains in the snapshot body as **Powder stock**. **Over allowance** still shows in the header when relevant.
+1. **Cash book list — note truncate / expand.** Desktop table and mobile cards show the description on **one line**, truncated with an ellipsis (e.g. `jagan 500,saran 800,sangeetha 8000` → `jagan 500,sara…`). There is **no** separate “View note” label, button, or modal. Clicking the truncated note / `…` expands the full text **in place** on that row; clicking again collapses back to the truncated form. Long reference numbers truncate/expand the same way. Entry column stays narrow so Amount sits beside Entry with no large empty gap; Date and Void stay on one horizontal row on desktop.
+2. **Open processing job dialog — footer.** Cancel and Open job sit side by side on one horizontal row (hint text left / buttons right-aligned compact). Buttons are not full-width stacked except on extremely narrow wrap. Form fields (product, brand), validation, and submit behavior unchanged.
+3. **Dashboard collapse chevron — vertical middle.** In `DashboardCollapsible`, the left minimize/maximize chevron is vertically centered in the section header row (aligned with the title block and the Expand/Minimize control), not top-left of the title. Titles/subtitles stay **left-aligned**. Expand/collapse behavior and `localStorage` key `v17.dashboard.collapsedSections` unchanged (default expanded).
+4. **Break even calculator — used / unused colours.** Filled lines that count in the formula use a green “used” tint; empty Add-line stubs use an amber “unused” tint (legend in the dialog). Each snapshot type may be selected on only one filled line across Input / Rejection / Output; options already used elsewhere are disabled (“already used”) to avoid double entry. Formula and Save to snapshot behavior unchanged.
+5. **Reinstate + Processing history layout.** On a completed job page, **Reinstate** is a pill control vertically aligned with the Back control (same action row, matching height). On Processing history, Output kg stays on one line (`whitespace-nowrap`); the Actions column is reserved (fixed table layout) so **Reinstate** and **View** do not overlap Output kg; desktop scrolls horizontally when needed. Reinstate password / stock rules unchanged (v17.3.33).
+6. **Processing job snapshot header.** Removed the green **Powder** status badge that appeared when active batches had powder kg. Powder quantity remains in the snapshot body as **Powder stock**. **Over allowance** still shows in the header when relevant.
+
+### Files
+- `frontend/src/components/ui/NoteViewButton.tsx` (`ExpandableLine` / `NoteMetaRow` truncate-expand)
+- `frontend/src/pages/accounts/CashBookListPage.tsx`
+- `frontend/src/pages/ProcessingListPage.tsx` (Open processing job Modal footer)
+- `frontend/src/components/dashboard/DashboardCollapsible.tsx` (chevron vertical center)
+- `frontend/src/components/processing/ProcessingBreakEvenDialog.tsx` (used/unused colours + type once)
+- `frontend/src/pages/ProcessingJobPage.tsx` (Reinstate header alignment; Powder badge removal)
+- `frontend/src/pages/operations/ProcessingHistoryPage.tsx` (Output kg / Actions layout)
 
 ### What did not change
-- Year-wise FY comparison, FY kg report, break-even formula/persistence, remaining unclean balance, money cards, profit math.
+- Cash book APIs, void, filters, amount totals.
+- Open-job create API, product/brand validation, Active/Inactive behavior.
+- Dashboard collapse prefs / localStorage key / default expanded.
+- Break-even formula, `break_even_per_kg` persist, reinstate authorization/stock rules.
+- Year-wise FY comparison, FY kg report, remaining unclean balance, money cards, profit math.
 
 ## Spec v17.3.35 — Break-even UX, dashboard collapse, year-wise FY comparison
 

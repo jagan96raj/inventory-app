@@ -35,12 +35,12 @@ export default function DashboardCollapsible({
           <button
             type="button"
             onClick={onToggle}
-            className="group flex min-w-0 flex-1 items-start justify-start gap-3 text-left"
+            className="group flex min-w-0 flex-1 items-center justify-start gap-3 text-left"
             aria-expanded={open}
           >
             <span
               className={cn(
-                "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition",
+                "flex h-8 w-8 shrink-0 items-center justify-center self-center rounded-xl border transition",
                 open
                   ? "border-primary-200 bg-primary-50 text-primary-700 dark:border-primary-800/60 dark:bg-primary-950/40 dark:text-primary-200"
                   : "border-line bg-surface text-ink-muted group-hover:border-primary-200 group-hover:text-primary-700"
@@ -51,7 +51,7 @@ export default function DashboardCollapsible({
                 className={cn("h-4 w-4 transition-transform duration-200", open ? "rotate-0" : "-rotate-90")}
               />
             </span>
-            <span className="min-w-0 flex-1 pt-0.5 text-left">
+            <span className="min-w-0 flex-1 text-left">
               <span className="block truncate text-left text-base font-semibold tracking-tight text-ink">
                 {title}
               </span>

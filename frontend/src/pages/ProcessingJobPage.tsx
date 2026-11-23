@@ -1363,8 +1363,8 @@ export default function ProcessingJobPage() {
         >
           <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-start-1">
             <div className="sticky top-16 z-10 -mx-1 mb-1 rounded-2xl border border-line/60 bg-[rgb(var(--canvas)/0.94)] px-3 py-3 shadow-sm backdrop-blur-md sm:px-4">
-              <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1 pt-0.5">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-300">
                     {fromHistory ? (
                       <Link to="/histories/processing" className="hover:underline">
@@ -1392,30 +1392,32 @@ export default function ProcessingJobPage() {
                       : "Record input and output batches, then complete when mass balance is valid."}
                   </p>
                 </div>
-                {job.status === "completed" ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="shrink-0"
-                    onClick={() => {
-                      setReinstateAuthError("");
-                      setReinstateOpen(true);
-                    }}
+                <div className="flex shrink-0 items-center gap-2 self-center">
+                  {job.status === "completed" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-11 rounded-full px-4 font-semibold shadow-sm"
+                      onClick={() => {
+                        setReinstateAuthError("");
+                        setReinstateOpen(true);
+                      }}
+                    >
+                      Reinstate
+                    </Button>
+                  ) : null}
+                  <Link
+                    to={backTo}
+                    className="group inline-flex h-11 shrink-0 items-center gap-2.5 rounded-full border border-line/70 bg-surface px-2.5 pr-3.5 text-sm font-semibold text-ink shadow-sm transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-800 dark:hover:border-primary-700 dark:hover:bg-primary-950/40 dark:hover:text-primary-100"
                   >
-                    Reinstate
-                  </Button>
-                ) : null}
-                <Link
-                  to={backTo}
-                  className="group inline-flex shrink-0 items-center gap-2.5 rounded-full border border-line/70 bg-surface px-2.5 py-1.5 pr-3.5 text-sm font-semibold text-ink shadow-sm transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-800 dark:hover:border-primary-700 dark:hover:bg-primary-950/40 dark:hover:text-primary-100"
-                >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-md transition group-hover:scale-105">
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="hidden sm:inline">{backLabel}</span>
-                  <span className="sm:hidden">Back</span>
-                </Link>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-md transition group-hover:scale-105">
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="hidden sm:inline">{backLabel}</span>
+                    <span className="sm:hidden">Back</span>
+                  </Link>
+                </div>
               </div>
             </div>
 

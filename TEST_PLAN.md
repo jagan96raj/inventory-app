@@ -4,10 +4,14 @@
 **Last updated:** 23 Nov 2026 — covers Spec v5.4 through **v17.3.36**; backend v12.21 + v12.22  
 **Full spec:** `REQUIREMENTS.md` · Desktop: `inventory-app-SPEC.md.txt` · Local: `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt` · Repo: `inventory-app-SPEC.md.txt`
 
-## v17.3.36 — Dashboard collapse chrome + snapshot header polish
+## v17.3.36 — Cash book notes, open-job footer, dashboard chevron, break-even colours, reinstate/history layout
 
-1. Dashboard: collapsed and expanded section headers show the title on the **left**; **Expand** / **Minimize** on the right. Headers are not centered. Collapse still remembers after refresh.
-2. Processing job with powder stock: snapshot header has **no** Powder badge. Body still shows **Powder stock** kg. Over allowance still appears when the job is over allowance.
+1. Cash book: long note such as `jagan 500,saran 800,sangeetha 8000` shows truncated on one line (e.g. `jagan 500,sara…`) — **no** “View note” button. Click the truncated text / `…` → full note expands in place; click again → collapses. Long Ref behaves the same. Desktop: Date | Entry | Amount | … | Void stay one horizontal row; Amount beside Entry without a large empty gap. Mobile cards use the same truncate/expand. Filters, totals, and Void unchanged.
+2. Processing list → **Open processing job**: footer shows Cancel and Open job on one horizontal row (side by side, compact — not full-width stacked). Product/brand fields and Open job validation unchanged.
+3. Dashboard: left collapse chevron is **vertically centered** in the section header (middle of the row with the title / Expand·Minimize), not stuck top-left. Titles stay left-aligned. Collapse still remembers after refresh.
+4. Processing → **Break even**: filled lines are green (used); empty Add-line rows are amber (unused). Pick a type on a filled Input line — the same type is disabled elsewhere (“already used”). Formula and Save to snapshot unchanged.
+5. Completed job page: **Reinstate** sits aligned with Back as matching-height pills. Processing history: Output kg on one line; Reinstate / View do not overlap Output kg. Reinstate password behavior unchanged.
+6. Processing job with powder stock: snapshot header has **no** Powder badge. Body still shows **Powder stock** kg. Over allowance still appears when the job is over allowance.
 
 ## v17.3.35 — Break-even UX, dashboard collapse, year-wise FY comparison
 

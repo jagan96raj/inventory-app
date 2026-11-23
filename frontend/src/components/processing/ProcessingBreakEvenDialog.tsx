@@ -10,6 +10,7 @@ import {
 import { breakEvenCostPerKg } from "../../lib/breakEven";
 import { formatInr, formatQtyKg } from "../../lib/format";
 import { totalPowderKgFromBatches } from "../../lib/processingSummary";
+import { cn } from "../../lib/cn";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import Select from "../ui/Select";
@@ -17,6 +18,13 @@ import NumberInput from "../ui/NumberInput";
 import FormField from "../ui/FormField";
 import IconButton from "../ui/IconButton";
 import Banner from "../ui/Banner";
+
+/** Filled lines that count in the formula. */
+const LINE_USED =
+  "border-emerald-300/90 bg-emerald-50/70 dark:border-emerald-800/60 dark:bg-emerald-950/35";
+/** Empty Add-line stubs that do not count. */
+const LINE_UNUSED =
+  "border-amber-200/90 bg-amber-50/50 dark:border-amber-900/50 dark:bg-amber-950/25";
 
 export type SnapshotTypeOption = {
   id: string;
@@ -186,6 +194,32 @@ export default function ProcessingBreakEvenDialog({
   const netCost = inputTotal - rejectionTotal;
   const breakEven = breakEvenCostPerKg(inputTotal, rejectionTotal, outputKgTotal);
 
+  /** Type ids on filled lines — block picking the same type twice (avoids double entry). */
+  const usedTypeIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const ln of inputLines) {
+      if (moneyLineFilled(ln) && ln.typeId) ids.add(ln.typeId);
+    }
+    for (const ln of rejectionLines) {
+      if (moneyLineFilled(ln) && ln.typeId) ids.add(ln.typeId);
+    }
+    for (const ln of outputLines) {
+      if (outputLineFilled(ln) && ln.typeId) ids.add(ln.typeId);
+    }
+    return ids;
+  }, [inputLines, rejectionLines, outputLines]);
+
+  const typeOptionsFor = (currentTypeId: string) =>
+    types.map((t) => {
+      const takenElsewhere = usedTypeIds.has(t.id) && t.id !== currentTypeId;
+      return (
+        <option key={t.id} value={t.id} disabled={takenElsewhere}>
+          {t.label} ({formatQtyKg(t.kg)})
+          {takenElsewhere ? " · already used" : ""}
+        </option>
+      );
+    });
+
   const resetAndClose = () => {
     if (saving) return;
     setInputLines([emptyMoneyLine()]);
@@ -231,10 +265,15 @@ export default function ProcessingBreakEvenDialog({
         <p className="text-xs text-ink-muted">{subtitle}</p>
       </div>
       <div className="space-y-3">
-        {lines.map((ln, idx) => (
+        {lines.map((ln, idx) => {
+          const used = moneyLineFilled(ln);
+          return (
           <div
             key={ln.key}
-            className="grid grid-cols-1 gap-2 rounded-xl border border-line/70 bg-surface-subtle/40 p-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_auto]"
+            className={cn(
+              "grid grid-cols-1 gap-2 rounded-xl border p-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_auto]",
+              used ? LINE_USED : LINE_UNUSED
+            )}
           >
             <FormField label="Type">
               {({ id }) => (
@@ -248,11 +287,7 @@ export default function ProcessingBreakEvenDialog({
                   }}
                 >
                   <option value="">Select type</option>
-                  {types.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label} ({formatQtyKg(t.kg)})
-                    </option>
-                  ))}
+                  {typeOptionsFor(ln.typeId)}
                 </Select>
               )}
             </FormField>
@@ -305,7 +340,8 @@ export default function ProcessingBreakEvenDialog({
               </IconButton>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
       <Button
         type="button"
@@ -365,6 +401,18 @@ export default function ProcessingBreakEvenDialog({
         </p>
       ) : null}
 
+      <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span className={cn("h-3 w-3 rounded-sm border", LINE_USED)} aria-hidden="true" />
+          Used (counts in formula)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className={cn("h-3 w-3 rounded-sm border", LINE_UNUSED)} aria-hidden="true" />
+          Unused (empty — does not count)
+        </span>
+        <span className="text-ink-subtle">Each type can be picked only once.</span>
+      </div>
+
       {renderMoneySection(
         "A · Input",
         "Type · total kg · price → amount = kg × price. Empty unused rows do not count.",
@@ -385,10 +433,15 @@ export default function ProcessingBreakEvenDialog({
           <p className="text-xs text-ink-muted">Type and total kg only. Empty unused rows do not count.</p>
         </div>
         <div className="space-y-3">
-          {outputLines.map((ln, idx) => (
+          {outputLines.map((ln, idx) => {
+            const used = outputLineFilled(ln);
+            return (
             <div
               key={ln.key}
-              className="grid grid-cols-1 gap-2 rounded-xl border border-line/70 bg-surface-subtle/40 p-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto]"
+              className={cn(
+                "grid grid-cols-1 gap-2 rounded-xl border p-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto]",
+                used ? LINE_USED : LINE_UNUSED
+              )}
             >
               <FormField label="Type">
                 {({ id }) => (
@@ -402,11 +455,7 @@ export default function ProcessingBreakEvenDialog({
                     }}
                   >
                     <option value="">Select type</option>
-                    {types.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label} ({formatQtyKg(t.kg)})
-                      </option>
-                    ))}
+                    {typeOptionsFor(ln.typeId)}
                   </Select>
                 )}
               </FormField>
@@ -437,7 +486,8 @@ export default function ProcessingBreakEvenDialog({
                 </IconButton>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
         <Button
           type="button"

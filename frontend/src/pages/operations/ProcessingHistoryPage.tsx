@@ -115,8 +115,17 @@ export default function ProcessingHistoryPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
-                <table className="v2-data-table min-w-full w-full text-base">
+                <table className="v2-data-table w-full min-w-[56rem] table-fixed text-base">
                   <caption className="sr-only">Completed processing jobs</caption>
+                  <colgroup>
+                    <col className="w-[16%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[16%]" />
+                    <col className="w-[16%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[20%]" />
+                  </colgroup>
                   <thead>
                     <tr>
                       <th scope="col" className={LIST_TH}>
@@ -134,10 +143,10 @@ export default function ProcessingHistoryPage() {
                       <th scope="col" className={cn(LIST_TH, "text-right")}>
                         Batches
                       </th>
-                      <th scope="col" className={cn(LIST_TH, "text-right")}>
+                      <th scope="col" className={cn(LIST_TH, "whitespace-nowrap text-right")}>
                         Output kg
                       </th>
-                      <th scope="col" className={cn(LIST_TH, "text-right")}>
+                      <th scope="col" className={cn(LIST_TH, "whitespace-nowrap text-right")}>
                         Actions
                       </th>
                     </tr>
@@ -150,28 +159,37 @@ export default function ProcessingHistoryPage() {
                           key={j.id}
                           className="border-l-4 border-l-emerald-500 bg-emerald-50/35 dark:bg-emerald-950/20 [&>td]:bg-emerald-50/35 dark:[&>td]:bg-emerald-950/20"
                         >
-                          <td className={cn(LIST_TD, "font-semibold text-ink")}>
+                          <td className={cn(LIST_TD, "truncate font-semibold text-ink")} title={j.input_product_name ?? undefined}>
                             {j.input_product_name ?? `#${j.input_product_id}`}
                           </td>
-                          <td className={LIST_TD}>{j.input_brand_name ?? `#${j.input_brand_id}`}</td>
-                          <td className={cn(LIST_TD, "v2-mono text-ink-muted")}>
+                          <td className={cn(LIST_TD, "truncate")} title={j.input_brand_name ?? undefined}>
+                            {j.input_brand_name ?? `#${j.input_brand_id}`}
+                          </td>
+                          <td className={cn(LIST_TD, "whitespace-nowrap v2-mono text-sm text-ink-muted")}>
                             {formatDateTime(j.opened_at)}
                           </td>
-                          <td className={cn(LIST_TD, "v2-mono text-ink-muted")}>
+                          <td className={cn(LIST_TD, "whitespace-nowrap v2-mono text-sm text-ink-muted")}>
                             {j.completed_at ? formatDateTime(j.completed_at) : "—"}
                           </td>
-                          <td className={cn(LIST_TD, "v2-mono text-right tabular-nums")}>
+                          <td className={cn(LIST_TD, "v2-mono whitespace-nowrap text-right tabular-nums")}>
                             {j.summary?.batch_count ?? 0}
                           </td>
-                          <td className={cn(LIST_TD, "v2-mono text-right font-semibold tabular-nums")}>
+                          <td
+                            className={cn(
+                              LIST_TD,
+                              "v2-mono whitespace-nowrap overflow-hidden text-right font-semibold tabular-nums"
+                            )}
+                            title={formatQtyKg(outputKg)}
+                          >
                             {formatQtyKg(outputKg)}
                           </td>
-                          <td className={cn(LIST_TD, "text-right")}>
-                            <div className="flex flex-wrap justify-end gap-2">
+                          <td className={cn(LIST_TD, "whitespace-nowrap overflow-visible text-right")}>
+                            <div className="flex flex-nowrap items-center justify-end gap-1.5">
                               <Button
                                 type="button"
-                                variant="secondary"
+                                variant="outline"
                                 size="sm"
+                                className="h-8 shrink-0 rounded-full px-3 text-xs"
                                 onClick={() => {
                                   setReinstateError("");
                                   setReinstateJob(j);
@@ -179,11 +197,15 @@ export default function ProcessingHistoryPage() {
                               >
                                 Reinstate
                               </Button>
-                              <Link to={`/operations/processing/${j.id}?from=history`}>
+                              <Link
+                                to={`/operations/processing/${j.id}?from=history`}
+                                className="shrink-0"
+                              >
                                 <Button
                                   variant="secondary"
                                   size="sm"
-                                  rightIcon={<ArrowRight className="h-4 w-4" />}
+                                  className="h-8 rounded-full px-3 text-xs"
+                                  rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
                                 >
                                   View
                                 </Button>
@@ -223,11 +245,12 @@ export default function ProcessingHistoryPage() {
                         </div>
                         <Badge tone="success">Completed</Badge>
                       </div>
-                      <div className="mt-4 flex flex-col gap-2">
+                      <div className="mt-4 flex items-center gap-2">
                         <Button
                           type="button"
-                          variant="secondary"
-                          className="w-full"
+                          variant="outline"
+                          size="sm"
+                          className="min-w-0 flex-1 rounded-full"
                           onClick={() => {
                             setReinstateError("");
                             setReinstateJob(j);
@@ -235,9 +258,16 @@ export default function ProcessingHistoryPage() {
                         >
                           Reinstate
                         </Button>
-                        <Link to={`/operations/processing/${j.id}?from=history`} className="block">
-                          <Button className="w-full" rightIcon={<ArrowRight className="h-4 w-4" />}>
-                            View job
+                        <Link
+                          to={`/operations/processing/${j.id}?from=history`}
+                          className="min-w-0 flex-1"
+                        >
+                          <Button
+                            size="sm"
+                            className="w-full rounded-full"
+                            rightIcon={<ArrowRight className="h-4 w-4" />}
+                          >
+                            View
                           </Button>
                         </Link>
                       </div>

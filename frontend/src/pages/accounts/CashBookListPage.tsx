@@ -39,6 +39,7 @@ import PaginationBar from "../../components/ui/PaginationBar";
 import Select from "../../components/ui/Select";
 import Input from "../../components/ui/Input";
 import Table, { type Column } from "../../components/ui/Table";
+import { NoteMetaRow } from "../../components/ui/NoteViewButton";
 import { toast } from "../../components/ui/Toaster";
 import { cn } from "../../lib/cn";
 
@@ -135,13 +136,7 @@ function CashBookMobileCard({
           <p className="v2-mono shrink-0 text-lg font-bold tabular-nums text-ink">{formatInr(entry.amount)}</p>
         </div>
         <p className="truncate text-sm text-ink-muted">{modeLabel(entry)}</p>
-        {(entry.description || entry.reference_no) && (
-          <p className="truncate text-xs text-ink-subtle">
-            {entry.description ?? ""}
-            {entry.description && entry.reference_no ? " · " : ""}
-            {entry.reference_no ? `Ref ${entry.reference_no}` : ""}
-          </p>
-        )}
+        <NoteMetaRow description={entry.description} reference={entry.reference_no} />
         {entry.bill_id ? (
           <Link
             to={`/sales-bills/${entry.bill_id}`}
@@ -356,29 +351,26 @@ export default function CashBookListPage() {
       {
         key: "date",
         header: "Date",
-        width: "10%",
+        width: "9%",
+        className: "whitespace-nowrap",
         cell: (e) => (
-          <span className="v2-mono text-sm text-ink-muted">{formatDate(e.entry_date)}</span>
+          <span className="v2-mono whitespace-nowrap text-sm text-ink-muted">
+            {formatDate(e.entry_date)}
+          </span>
         ),
       },
       {
         key: "entry",
         header: "Entry",
-        width: "28%",
+        width: "24%",
         cell: (e) => (
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 max-w-[16rem] space-y-1">
+            <div className="flex min-w-0 items-center gap-2">
               {entryIcon(e)}
               {entryTypeBadge(e)}
               <span className="truncate font-medium text-ink">{e.category_name ?? "—"}</span>
             </div>
-            {(e.description || e.reference_no) && (
-              <p className="truncate text-xs text-ink-subtle">
-                {e.description ?? ""}
-                {e.description && e.reference_no ? " · " : ""}
-                {e.reference_no ? `Ref ${e.reference_no}` : ""}
-              </p>
-            )}
+            <NoteMetaRow description={e.description} reference={e.reference_no} />
           </div>
         ),
       },
@@ -387,25 +379,33 @@ export default function CashBookListPage() {
         header: "Amount",
         width: "12%",
         numeric: true,
+        className: "whitespace-nowrap",
         cell: (e) => (
-          <span className="v2-mono text-base font-semibold text-ink">{formatInr(e.amount)}</span>
+          <span className="v2-mono whitespace-nowrap text-base font-semibold tabular-nums text-ink">
+            {formatInr(e.amount)}
+          </span>
         ),
       },
       {
         key: "mode",
         header: "Payment",
-        width: "18%",
-        cell: (e) => <span className="truncate text-sm text-ink-muted">{modeLabel(e)}</span>,
+        width: "16%",
+        cell: (e) => (
+          <span className="block max-w-[9rem] truncate text-sm text-ink-muted" title={modeLabel(e)}>
+            {modeLabel(e)}
+          </span>
+        ),
       },
       {
         key: "bill",
         header: "Bill",
-        width: "12%",
+        width: "11%",
+        className: "whitespace-nowrap",
         cell: (e) =>
           e.bill_id ? (
             <Link
               to={`/sales-bills/${e.bill_id}`}
-              className="v2-mono text-sm font-medium text-primary-600 hover:underline"
+              className="v2-mono whitespace-nowrap text-sm font-medium text-primary-600 hover:underline"
             >
               {e.bill_number ?? `#${e.bill_id}`}
             </Link>
@@ -417,6 +417,7 @@ export default function CashBookListPage() {
         key: "status",
         header: "Status",
         width: "10%",
+        className: "whitespace-nowrap",
         cell: (e) =>
           e.voided_at ? (
             <Badge tone="danger" size="sm">
@@ -433,6 +434,7 @@ export default function CashBookListPage() {
         header: "",
         align: "right",
         width: "10%",
+        className: "whitespace-nowrap",
         cell: (e) =>
           e.voided_at ? (
             <span className="text-xs text-ink-subtle">—</span>

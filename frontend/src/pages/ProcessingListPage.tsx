@@ -373,8 +373,8 @@ export default function ProcessingListPage() {
         title="Open processing job"
         description="Pick the raw product and brand you are cleaning or grading."
         footer={
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-ink-muted">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <p className="min-w-0 flex-1 text-sm text-ink-muted">
               {selectedProductLabel ? (
                 <>
                   Starting job for{" "}
@@ -384,7 +384,7 @@ export default function ProcessingListPage() {
                 "Select product and brand to continue"
               )}
             </p>
-            <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               <Button variant="ghost" onClick={closeJobDialog} disabled={saving}>
                 Cancel
               </Button>
