@@ -1,8 +1,14 @@
 # Manual test plan
 
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
-**Last updated:** 11 Dec 2026 — covers Spec v5.4 through **v17.3.37**; backend v12.21 + v12.22  
+**Last updated:** 11 Dec 2026 — covers Spec v5.4 through **v17.3.38**; backend v12.21 + v12.22  
 **Full spec:** `REQUIREMENTS.md` · Desktop: `inventory-app-SPEC.md.txt` · Local: `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt` · Repo: `inventory-app-SPEC.md.txt`
+
+## v17.3.38 — Bills list place does not restore a blank page
+
+1. If sales bills were blank after a previous visit, open Sales bills again (or clear `sessionStorage` key `v17.billsList.place.sales` to `{ "rows": [], "offset": 0, "refresh": false }` and reload). The list loads bills from the API instead of staying empty.
+2. Scroll down, open a bill in the dialog, close it. Same row. Open the full page, Back. Still the same row. No jump to the top.
+3. Edit that bill and save, or record a payment, or void. Return to the list: amount or status has updated, and the list is still on that page near that row, not page 1. Repeat on purchase bills.
 
 ## v17.3.37 — Bills list place, desktop saved login, break-even worksheet
 
