@@ -1,5 +1,6 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain } = require("electron");
 const path = require("path");
+const savedLogin = require("./remember-login");
 
 /** Production online app (HTTPS). */
 const APP_URL = process.env.INVENTORY_APP_URL || "https://app.rajagro.org";
@@ -44,9 +45,9 @@ function createWindow() {
     height: 900,
     autoHideMenuBar: true,
     webPreferences: {
-      // Needed so offline.html can call ipcRenderer.retry
-      nodeIntegration: true,
-      contextIsolation: false,
+      preload: path.join(__dirname, "preload.js"),
+      nodeIntegration: false,
+      contextIsolation: true,
     },
   });
 
@@ -61,6 +62,26 @@ function createWindow() {
   });
 }
 
+function senderOrigin(event) {
+  try {
+    return new URL(event.sender.getURL()).origin;
+  } catch {
+    return "";
+  }
+}
+
+function appOrigin() {
+  try {
+    return new URL(APP_URL).origin;
+  } catch {
+    return "";
+  }
+}
+
+function fromApp(event) {
+  return senderOrigin(event) !== "" && senderOrigin(event) === appOrigin();
+}
+
 ipcMain.handle("retry-online", async () => {
   const online = await serverReachable();
   if (online && mainWindow) {
@@ -68,6 +89,55 @@ ipcMain.handle("retry-online", async () => {
     return true;
   }
   return false;
+});
+
+ipcMain.handle("saved-login:get", (event) => {
+  if (!fromApp(event)) return null;
+  try {
+    const pathName = new URL(event.sender.getURL()).pathname;
+    if (pathName !== "/login" && !pathName.endsWith("/login")) return null;
+  } catch {
+    return null;
+  }
+  return savedLogin.readSaved();
+});
+
+ipcMain.handle("saved-login:forget", (event) => {
+  if (!fromApp(event)) return false;
+  savedLogin.forgetSaved();
+  return true;
+});
+
+ipcMain.handle("saved-login:offer", async (event, payload) => {
+  if (!fromApp(event)) return { saved: false };
+  const email = typeof payload?.email === "string" ? payload.email.trim() : "";
+  const password = typeof payload?.password === "string" ? payload.password : "";
+  if (!email || !password) return { saved: false };
+
+  const existing = savedLogin.readSaved();
+  if (existing && existing.email === email && existing.password === password) {
+    return { saved: true, already: true };
+  }
+  if (savedLogin.hasDeclined(email, password)) return { saved: false, skipped: true };
+  if (!savedLogin.encryptionReady()) return { saved: false };
+
+  const { response } = await dialog.showMessageBox(mainWindow ?? undefined, {
+    type: "question",
+    buttons: ["Save login", "Not now"],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+    title: "Remember this login?",
+    message: "Save this email and password for the next time you open the app?",
+    detail: "It stays on this computer, encrypted with Windows. A browser will not see it.",
+  });
+  if (response !== 0) {
+    savedLogin.rememberDeclined(email, password);
+    return { saved: false };
+  }
+  savedLogin.writeSaved(email, password);
+  savedLogin.clearDeclined(email, password);
+  return { saved: true };
 });
 
 app.whenReady().then(createWindow);

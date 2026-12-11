@@ -34,15 +34,15 @@ export default function BillDetailDialog({
   billType,
   listItem,
   onClose,
-  onChanged,
+  onOpenPage,
 }: {
   open: boolean;
   billId: number | null;
   billType: "sales" | "purchase";
   listItem?: BillListItem | null;
   onClose: () => void;
-  /** Called when dialog closes so the list can refresh (e.g. after edit/void elsewhere). */
-  onChanged?: () => void;
+  /** Leave the dialog for the full bill, edit, or payment page without reloading the list. */
+  onOpenPage?: (billId: number, path: string) => void;
 }) {
   const navigate = useNavigate();
   const [bill, setBill] = useState<Bill | null>(null);
@@ -82,7 +82,6 @@ export default function BillDetailDialog({
 
   const handleClose = () => {
     onClose();
-    onChanged?.();
   };
 
   const bagsKg = useMemo(() => {
@@ -106,8 +105,11 @@ export default function BillDetailDialog({
   const numberLabel = bill?.bill_number ?? listItem?.bill_number ?? "Bill";
 
   const go = (path: string) => {
-    handleClose();
-    navigate(path);
+    if (billId != null && onOpenPage) onOpenPage(billId, path);
+    else {
+      onClose();
+      navigate(path);
+    }
   };
 
   return (

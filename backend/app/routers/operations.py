@@ -48,6 +48,7 @@ from app.services.operations import (
     void_product_transfer,
     void_stock_disposal,
 )
+from app.services.processing.break_even import build_worksheet
 from app.services.processing import (
     complete_job,
     create_job,
@@ -530,12 +531,28 @@ def post_processing_break_even(
 
     def execute():
         try:
-            job = set_break_even_per_kg(
-                db,
-                job_id,
-                company_id=company_id_for_user(user),
-                break_even_per_kg=body.break_even_per_kg,
-            )
+            if body.input_lines is None and body.rejection_lines is None and body.output_lines is None:
+                job = set_break_even_per_kg(
+                    db,
+                    job_id,
+                    company_id=company_id_for_user(user),
+                    break_even_per_kg=body.break_even_per_kg,
+                    replace_worksheet=False,
+                )
+            else:
+                worksheet, per_kg = build_worksheet(
+                    [ln.model_dump() for ln in (body.input_lines or [])],
+                    [ln.model_dump() for ln in (body.rejection_lines or [])],
+                    [ln.model_dump() for ln in (body.output_lines or [])],
+                )
+                job = set_break_even_per_kg(
+                    db,
+                    job_id,
+                    company_id=company_id_for_user(user),
+                    break_even_per_kg=per_kg,
+                    worksheet=worksheet,
+                    replace_worksheet=True,
+                )
         except ValueError as e:
             msg = str(e)
             raise HTTPException(404 if "not found" in msg.lower() else 400, msg) from e

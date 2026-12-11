@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Calculator, Plus, Trash2 } from "lucide-react";
 import {
   api,
@@ -65,6 +65,25 @@ function emptyOutputLine(): OutputLine {
   return { key: newKey(), typeId: "", kg: "" };
 }
 
+function moneyFromSaved(rows?: { type_id: string; kg: string; price: string }[] | null): MoneyLine[] {
+  if (!rows?.length) return [emptyMoneyLine()];
+  return rows.map((row) => ({
+    key: newKey(),
+    typeId: row.type_id,
+    kg: String(row.kg ?? ""),
+    price: String(row.price ?? ""),
+  }));
+}
+
+function outputFromSaved(rows?: { type_id: string; kg: string }[] | null): OutputLine[] {
+  if (!rows?.length) return [emptyOutputLine()];
+  return rows.map((row) => ({
+    key: newKey(),
+    typeId: row.type_id,
+    kg: String(row.kg ?? ""),
+  }));
+}
+
 function parseNum(v: string): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -94,15 +113,7 @@ export function buildSnapshotTypeOptions(
   }
 
   const returnKg = Number(summary.total_balance_return_kg ?? 0);
-  if (returnKg > 0) {
-    options.push({ id: "balance_return", label: "Balance return (total)", kg: returnKg });
-  }
-
   const reprocessKg = Number(summary.total_balance_reprocess_kg ?? 0);
-  if (reprocessKg > 0) {
-    options.push({ id: "balance_reprocess", label: "Balance reprocess (total)", kg: reprocessKg });
-  }
-
   const remainingKg = Math.max(returnKg - reprocessKg, 0);
   if (remainingKg > 0) {
     options.push({
@@ -158,6 +169,35 @@ export default function ProcessingBreakEvenDialog({
   const [outputLines, setOutputLines] = useState<OutputLine[]>([emptyOutputLine()]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [legacyMissing, setLegacyMissing] = useState(false);
+  const hydratedForOpen = useRef(false);
+
+  useEffect(() => {
+    if (!open) {
+      hydratedForOpen.current = false;
+      return;
+    }
+    if (hydratedForOpen.current) return;
+    hydratedForOpen.current = true;
+    setEditing(false);
+    setError("");
+    const ws = job.break_even_worksheet;
+    const hasLines = Boolean(
+      (ws?.input?.length ?? 0) + (ws?.rejection?.length ?? 0) + (ws?.output?.length ?? 0) > 0
+    );
+    if (hasLines && ws) {
+      setInputLines(moneyFromSaved(ws.input));
+      setRejectionLines(moneyFromSaved(ws.rejection));
+      setOutputLines(outputFromSaved(ws.output));
+      setLegacyMissing(false);
+    } else {
+      setInputLines([emptyMoneyLine()]);
+      setRejectionLines([emptyMoneyLine()]);
+      setOutputLines([emptyOutputLine()]);
+      setLegacyMissing(job.break_even_per_kg != null && job.break_even_per_kg !== "");
+    }
+  }, [open, job]);
 
   const typeById = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
 
@@ -236,15 +276,24 @@ export default function ProcessingBreakEvenDialog({
       const updated = await api.post<ProcessingJob>(
         `/api/operations/processing/${job.id}/break-even`,
         {
-          break_even_per_kg:
-            breakEven == null ? null : Number(breakEven.toFixed(4)),
+          input_lines: inputLines.filter(moneyLineFilled).map((ln) => ({
+            type_id: ln.typeId,
+            kg: ln.kg,
+            price: ln.price || "0",
+          })),
+          rejection_lines: rejectionLines.filter(moneyLineFilled).map((ln) => ({
+            type_id: ln.typeId,
+            kg: ln.kg,
+            price: ln.price || "0",
+          })),
+          output_lines: outputLines.filter(outputLineFilled).map((ln) => ({
+            type_id: ln.typeId,
+            kg: ln.kg,
+          })),
         },
         { headers: idempotencyHeaders(newIdempotencyKey()) }
       );
       onSaved(updated);
-      setInputLines([emptyMoneyLine()]);
-      setRejectionLines([emptyMoneyLine()]);
-      setOutputLines([emptyOutputLine()]);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save break-even");
@@ -252,6 +301,13 @@ export default function ProcessingBreakEvenDialog({
       setSaving(false);
     }
   };
+
+  const locked = !editing;
+  const showStoredOnly =
+    legacyMissing &&
+    !inputLines.some(moneyLineFilled) &&
+    !rejectionLines.some(moneyLineFilled) &&
+    !outputLines.some(outputLineFilled);
 
   const renderMoneySection = (
     title: string,
@@ -280,6 +336,7 @@ export default function ProcessingBreakEvenDialog({
                 <Select
                   id={id}
                   value={ln.typeId}
+                  disabled={locked}
                   onChange={(e) => {
                     const next = [...lines];
                     next[idx] = applyTypeKg(ln, e.target.value);
@@ -298,6 +355,7 @@ export default function ProcessingBreakEvenDialog({
                   min={0}
                   step={0.001}
                   value={ln.kg}
+                  disabled={locked}
                   onChange={(e) => {
                     const next = [...lines];
                     next[idx] = { ...ln, kg: e.target.value };
@@ -313,6 +371,7 @@ export default function ProcessingBreakEvenDialog({
                   min={0}
                   step={0.01}
                   value={ln.price}
+                  disabled={locked}
                   onChange={(e) => {
                     const next = [...lines];
                     next[idx] = { ...ln, price: e.target.value };
@@ -333,7 +392,7 @@ export default function ProcessingBreakEvenDialog({
                 label="Remove line"
                 size="sm"
                 variant="outline"
-                disabled={lines.length <= 1}
+                disabled={locked || lines.length <= 1}
                 onClick={() => setLines(lines.filter((row) => row.key !== ln.key))}
               >
                 <Trash2 className="h-4 w-4" />
@@ -343,15 +402,17 @@ export default function ProcessingBreakEvenDialog({
           );
         })}
       </div>
-      <Button
-        type="button"
-        size="sm"
-        variant="secondary"
-        leftIcon={<Plus className="h-4 w-4" />}
-        onClick={() => setLines([...lines, emptyMoneyLine()])}
-      >
-        Add line
-      </Button>
+      {locked ? null : (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          leftIcon={<Plus className="h-4 w-4" />}
+          onClick={() => setLines([...lines, emptyMoneyLine()])}
+        >
+          Add line
+        </Button>
+      )}
     </section>
   );
 
@@ -368,7 +429,13 @@ export default function ProcessingBreakEvenDialog({
       footer={
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-sm text-ink-muted">
-            {breakEven == null ? (
+            {showStoredOnly ? (
+              <span>
+                Saved break-even{" "}
+                <span className="v2-mono font-semibold text-ink">{formatInr(job.break_even_per_kg ?? 0)}</span>
+                {" "}/ kg
+              </span>
+            ) : breakEven == null ? (
               <span>Add salable output kg to see break-even cost per kg.</span>
             ) : (
               <span>
@@ -382,9 +449,15 @@ export default function ProcessingBreakEvenDialog({
             <Button type="button" variant="secondary" onClick={resetAndClose} disabled={saving}>
               Close
             </Button>
-            <Button type="button" loading={saving} onClick={() => void saveToSnapshot()}>
-              Save to snapshot
-            </Button>
+            {locked ? (
+              <Button type="button" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+            ) : (
+              <Button type="button" loading={saving} onClick={() => void saveToSnapshot()}>
+                Save to snapshot
+              </Button>
+            )}
           </div>
         </div>
       }
@@ -393,6 +466,14 @@ export default function ProcessingBreakEvenDialog({
         <Banner tone="danger" onClose={() => setError("")}>
           {error}
         </Banner>
+      ) : null}
+      {legacyMissing ? (
+        <Banner tone="info">
+          This job has a saved break-even of {formatInr(job.break_even_per_kg ?? 0)} / kg, but the old lines were not saved. Use Edit to enter them.
+        </Banner>
+      ) : null}
+      {locked && !legacyMissing ? (
+        <p className="text-sm text-ink-muted">Read-only. Use Edit to change the lines, then save.</p>
       ) : null}
 
       {types.length === 0 ? (
@@ -448,6 +529,7 @@ export default function ProcessingBreakEvenDialog({
                   <Select
                     id={id}
                     value={ln.typeId}
+                    disabled={locked}
                     onChange={(e) => {
                       const next = [...outputLines];
                       next[idx] = applyTypeKg(ln, e.target.value);
@@ -466,6 +548,7 @@ export default function ProcessingBreakEvenDialog({
                     min={0}
                     step={0.001}
                     value={ln.kg}
+                    disabled={locked}
                     onChange={(e) => {
                       const next = [...outputLines];
                       next[idx] = { ...ln, kg: e.target.value };
@@ -479,7 +562,7 @@ export default function ProcessingBreakEvenDialog({
                   label="Remove line"
                   size="sm"
                   variant="outline"
-                  disabled={outputLines.length <= 1}
+                  disabled={locked || outputLines.length <= 1}
                   onClick={() => setOutputLines(outputLines.filter((row) => row.key !== ln.key))}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -489,15 +572,17 @@ export default function ProcessingBreakEvenDialog({
             );
           })}
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          leftIcon={<Plus className="h-4 w-4" />}
-          onClick={() => setOutputLines([...outputLines, emptyOutputLine()])}
-        >
-          Add line
-        </Button>
+        {locked ? null : (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => setOutputLines([...outputLines, emptyOutputLine()])}
+          >
+            Add line
+          </Button>
+        )}
       </section>
 
       <section className="rounded-2xl border border-primary-200/70 bg-primary-50/40 px-4 py-3 dark:border-primary-800/40 dark:bg-primary-950/25">
@@ -522,7 +607,9 @@ export default function ProcessingBreakEvenDialog({
         </dl>
         <p className="mt-3 text-base font-semibold text-ink">
           Break-even / kg:{" "}
-          {breakEven == null ? (
+          {showStoredOnly ? (
+            <span className="v2-mono">{formatInr(job.break_even_per_kg ?? 0)}</span>
+          ) : breakEven == null ? (
             <span className="text-ink-muted">— (salable output kg is 0)</span>
           ) : (
             <span className="v2-mono">{formatInr(breakEven)}</span>

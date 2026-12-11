@@ -1,7 +1,7 @@
 # Inventory & Billing — Requirements (Snapshot)
 
-**Last updated:** 23 Nov 2026
-**Spec range:** v5 (bills / payments / edit) through **v17.3.36** (cash book notes; open-job footer; dashboard chevron; break-even colours; reinstate/history layout; delivery billed date; fulfillment audit log no Status column; Powder badge removed; v17.3.35); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
+**Last updated:** 11 Dec 2026
+**Spec range:** v5 (bills / payments / edit) through **v17.3.37** (bills list keeps place on view; desktop .exe remembers login; break-even worksheet can be reopened; v17.3.36 UI polish); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
 **Local snapshot:** `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt`  
 **Desktop copy:** `C:\Users\Jagan Raj\Desktop\Inventory and Billing AI\inventory-app-SPEC.md.txt`  
@@ -9,6 +9,7 @@
 **Manual tests:** `TEST_PLAN.md`
 
 ## Changelog
+- **v17.3.37** — (1) **Bills list keeps your place.** Sales and purchase lists: closing the bill dialog or going Back from the full bill page does not reload and does not jump to the top. Page, filters, and scroll stay. After edit, pay, or void, the list refreshes amounts and status but stays on the same page and near the same row. No bill math, stock, or payment-rule changes. (2) Windows desktop shell only: after a successful password sign-in in the .exe, ask once to save the email and password with Electron `safeStorage` (Windows DPAPI). Next launch fills the login fields. **Forget saved login** clears them. Browsers are unchanged. Rebuild: `cd desktop-shell && npm run dist`. No Lightsail deploy. (2) Processing **Break even** worksheet can be reopened: the snapshot ₹/kg is clickable and opens the same page read-only, filled with the saved Input, Salable rejection, and Salable output lines. **Edit** unlocks the fields. Save recalculates `(Input amounts − Rejection amounts) / Salable output kg` and stores both the lines (`break_even_worksheet` JSON, Alembic **065**) and the snapshot ₹/kg. Type list keeps fresh input, finished output, powder, waste, and misc, and offers **only** **Remaining unclean balance** = max(0, balance return kg − balance reprocess kg) — not separate Balance return or Reprocess totals (100 kg returned and 80 kg reused → 20 kg). Empty rejection = ₹0. Zero salable kg = “—”. Jobs that already have a number but no lines say the old lines were not saved. No stock, batch, mass-balance, or void changes. See **Spec v17.3.37** below.
 - **v17.3.36** — UI polish only (display). No stock, void rules, filter math, or calculation changes. (1) **Cash book notes:** truncated one-line ellipsis; click expands/collapses in place. No “View note” button. (2) **Open processing job** footer: Cancel | Open job horizontal. (3) **Dashboard collapse chevron** vertically centered; `localStorage` unchanged. (4) **Break even:** used lines green / unused amber; each type once. (5) **Reinstate / processing history** layout polish (Output kg one line; Actions reserved). (6) **Delivery / return dialog** shows **Billed** date next to bill number (`bill_date` on line detail — display only). (7) **Fulfillment audit log:** Event badges stay one line; **Status** column removed (no Active/Voided status column). Status filter still available. (8) Processing snapshot: no **Powder** header badge. See **Spec v17.3.36** below.
 - **v17.3.35** — (1) Processing **Break even** UX: **Add line** at the bottom of each section (like bill lines); larger full-width dialog; **Save to snapshot** stores break-even ₹/kg on the processing job (`break_even_per_kg`, Alembic **064**) so the snapshot shows it until recalculated. Formula unchanged. No stock/batch/mass-balance/void changes. (2) Dashboard major blocks minimize/maximize; open/closed remembered in `localStorage` (`v17.dashboard.collapsedSections`); default expanded. (3) **Year-wise comparison**: current FY vs previous FYs (3 years) with sales ₹ + kg, purchase ₹ + kg, gross profit, net profit — table plus Graph view (bar / line / pie). Same money/kg bases and Self Withdrawal gross/net rules as today. Month selector and single-FY month tables unchanged. See **Spec v17.3.35** below.
 - **v17.3.34** — (1) Business dashboard: current-FY month-wise **sales kg** and **purchase kg** table (ordered kg on finalized non-void bills, company-scoped, same basis as month qty cards) with FY total, plus a **Graph view** (bar, line, pie) for that kg data. Existing money cards and profit math unchanged. No Alembic. (2) Processing job snapshot shows **Remaining unclean balance** = max(0, total balance return kg − total balance reprocess kg). Labels read as remaining balance, not cumulative return only. Stock movements, mass-balance allowance, and void rules unchanged. (3) Processing snapshot **Break even** opens a calculator (not persisted): Input and Salable rejection (type · kg · price · amount = kg×price, multi-line + Add line); Salable output (type · kg); break-even = (Input amounts − Rejection amounts) ÷ Salable output kg. Empty rejection → ₹0; zero output kg → “—” / clear message; empty unused Add-line rows do not count. See **Spec v17.3.34** below.
@@ -3408,6 +3409,44 @@ No migrations. No business rule changes. `submit_batch` / `complete_job` accept 
 **Ops (Lightsail):** Postgres must be the Compose service `db` (override `POSTGRES_COMPOSE_SERVICE`). `pg_dump` is the image binary (`postgres:16-alpine`). The API process user must be able to run `docker compose exec` and `docker compose cp` against that project. No Alembic migration.
 
 **Unchanged:** Daily scheduled backups (v16.0.8); no in-app restore.
+
+## Spec v17.3.37 — Bills list place, desktop saved login, break-even worksheet
+
+**Goal:** (1) Opening a bill to look at it does not lose your place in the sales or purchase list. (2) The Inventory NSIS app keeps its own saved login. Website login in Chrome, Edge, or Safari is unchanged. (3) A saved processing break-even can be opened again, reviewed, edited, and saved. Bill math, stock, payments rules, batches, mass balance, and void rules stay as they are.
+
+### Bills list keeps your place
+- Sales and purchase bills (`BillsListPage`, `BillDetailDialog`, full bill page).
+- **View only** (dialog close, or full page then Back): do not reload. Same page, filters, and scroll position. The last list page is kept in `sessionStorage` (`v17.billsList.place.sales` / `.purchase`).
+- **Edit, pay, or void** (including voiding a payment or fulfillment line on the bill): refresh the list so amount and status update, but do not reset to page 1 or the top. Scroll back to the same row when it is still on that page.
+- No change to bill totals, stock movement, or how payments are recorded.
+
+### Break-even worksheet
+- On a processing job snapshot, **Break-even / kg** is a button when a number or a worksheet is saved. Clicking it opens the same Break even dialog.
+- The dialog opens **read-only**, filled with the saved Input lines (type, kg, price, amount), Salable rejection lines, and Salable output lines, plus the calculated ₹/kg.
+- Type dropdown offers snapshot types that have kg: fresh input, finished output by brand, powder, waste, misc, and **one** balance type — **Remaining unclean balance** = max(0, total balance return kg − total balance reprocess kg). Example: 100 kg returned and 80 kg reused shows **20 kg**. Balance return, balance reprocess, and other balance totals are not separate types.
+- **Edit** unlocks the fields. **Save to snapshot** posts the lines. The server recalculates `(sum of Input amounts − sum of Salable rejection amounts) / (sum of Salable output kg)` and stores both `break_even_per_kg` and `break_even_worksheet` (JSON). Empty rejection = ₹0. Zero salable kg saves the lines and a null ₹/kg (shown as “—”).
+- Column `processing_jobs.break_even_worksheet` — Alembic **065** (`065_spec_v17337_break_even_ws`), revises **064**.
+- Jobs that already have `break_even_per_kg` but no worksheet: the dialog shows that number and says the old lines were not saved. **Edit** lets the user enter them.
+- No stock, batch, mass-balance, or void changes.
+
+### Desktop saved login
+The Inventory NSIS app keeps its own saved login. Website login in Chrome, Edge, or Safari is unchanged. No auth-rule change for the server. No Lightsail deploy for the desktop change.
+
+### What changed
+- Desktop shell (`desktop-shell/`) only. Electron `contextIsolation` with a preload script. `nodeIntegration` is off.
+- After a successful password sign-in (the page leaves `/login`), the .exe asks once: **Save login** / **Not now**.
+- Save encrypts `{ email, password }` with `safeStorage` (Windows DPAPI) to `saved-login.bin` under Electron `userData`. A declined choice stores only a SHA-256 fingerprint in `saved-login-prefs.json` (not the password) so the same login is not asked again.
+- On the next launch, when `/login` is showing and the email and password fields are empty, the shell fills those existing fields.
+- **Forget saved login** (button on the login page in the .exe) deletes the encrypted file and clears the fields.
+- Saved credentials are returned only to the app origin on `/login`. They are not written to the repo, console, or the website.
+
+### Rebuild
+`cd desktop-shell && npm run dist`, then reinstall the NSIS .exe. No Lightsail deploy.
+
+### What did not change
+- Website login page in a browser, auth API, cookies, and idle logout.
+- Break-even formula, stock, batches, mass balance, and void rules.
+- Browser password managers.
 
 ## Spec v17.3.36 — Cash book, open-job, dashboard, break-even colours, reinstate/history, delivery billed date, fulfillment audit log
 

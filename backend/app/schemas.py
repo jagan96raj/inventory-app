@@ -838,10 +838,27 @@ class ProcessingOpenSectionIn(BaseModel):
     inactive: bool
 
 
+class ProcessingBreakEvenLineIn(BaseModel):
+    type_id: str
+    kg: Decimal
+    price: Decimal = Decimal("0")
+
+
+class ProcessingBreakEvenOutputLineIn(BaseModel):
+    type_id: str
+    kg: Decimal
+
+
 class ProcessingBreakEvenIn(BaseModel):
-    """Last confirmed calculator result. Null clears the saved snapshot value."""
+    """Worksheet lines are recalculated on the server.
+
+    Omit the line lists to keep a legacy ₹/kg-only save (no stored lines).
+    """
 
     break_even_per_kg: Decimal | None = None
+    input_lines: list[ProcessingBreakEvenLineIn] | None = None
+    rejection_lines: list[ProcessingBreakEvenLineIn] | None = None
+    output_lines: list[ProcessingBreakEvenOutputLineIn] | None = None
 
 
 class ProcessingInputLineOut(BaseModel):
@@ -1003,6 +1020,7 @@ class ProcessingJobOut(BaseModel):
     status: Literal["open", "completed"]
     is_open_inactive: bool = False
     break_even_per_kg: Decimal | None = None
+    break_even_worksheet: dict | None = None
     opened_at: datetime
     completed_at: datetime | None = None
     batches: list[ProcessingBatchOut] = []

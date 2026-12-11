@@ -14,6 +14,7 @@ import { accountsByKind, loadMoneyAccountsWithDefault } from "../lib/moneyAccoun
 import { isAuthPasswordError, isBackdatedDate } from "../lib/backdateAuth";
 import { billDueAmount } from "../lib/billAmounts";
 import { rememberPaymentCreated } from "../lib/paymentCreated";
+import { markBillsListStale } from "../lib/billsListPlace";
 import BackdateAuthDialog from "../components/ui/BackdateAuthDialog";
 import { useSubmitGuard } from "../hooks/useSubmitGuard";
 import { formatInr, localIsoDate, validateDateNotFuture } from "../lib/format";
@@ -204,6 +205,7 @@ export default function PaymentPage({ billType: billTypeProp }: Props) {
     toast.success("Payment recorded");
     // Full document navigation — Electron SPA soft-nav was keeping a stale bill payments view.
     rememberPaymentCreated(saved);
+    markBillsListStale(billType);
     window.location.assign(`${listPath}/${bill.id}?tab=payments&created=${saved.id}`);
   };
 

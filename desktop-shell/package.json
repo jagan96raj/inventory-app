@@ -9,6 +9,8 @@
   },
   "files": [
     "main.js",
+    "preload.js",
+    "remember-login.js",
     "offline.html"
   ],
   "keywords": [],

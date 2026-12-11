@@ -36,6 +36,7 @@ import {
 import { formatInr, formatDateTime, formatQtyKg } from "../lib/format";
 import { sumOrderedBagsKg } from "../lib/billQty";
 import { fulfillmentEntryLabel, fulfillmentQtyLabel } from "../lib/fulfillmentLabels";
+import { markBillsListStale } from "../lib/billsListPlace";
 import { paymentModeLabel } from "../lib/statusLabels";
 import PageHeader from "../components/ui/PageHeader";
 import Button from "../components/ui/Button";
@@ -250,6 +251,7 @@ export default function BillDetailPage({ billType }: { billType: "sales" | "purc
         await billsApi.void(bill.id, confirmIdemRef.current, authorizationPassword, bill.version);
         confirmIdemRef.current = null;
         toast.success("Bill voided");
+        markBillsListStale(billType);
         setConfirmTarget(null);
         loadBill();
       } catch (err) {
@@ -281,6 +283,7 @@ export default function BillDetailPage({ billType }: { billType: "sales" | "purc
         );
         confirmIdemRef.current = null;
         toast.success("Payment voided");
+        markBillsListStale(billType);
         setConfirmTarget(null);
         loadBill();
       } catch (err) {
@@ -310,6 +313,7 @@ export default function BillDetailPage({ billType }: { billType: "sales" | "purc
         );
         confirmIdemRef.current = null;
         toast.success("Fulfillment entry voided — stock reversed");
+        markBillsListStale(billType);
         setConfirmTarget(null);
         loadBill();
       } catch (err) {

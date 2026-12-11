@@ -2464,6 +2464,14 @@ export default function ProcessingJobPage() {
                 batches={activeProcessingBatches(allBatches)}
                 onBreakEven={() => setBreakEvenOpen(true)}
                 breakEvenPerKg={job.break_even_per_kg}
+                breakEvenClickable={
+                  (job.break_even_per_kg != null && job.break_even_per_kg !== "") ||
+                  Boolean(
+                    (job.break_even_worksheet?.input?.length ?? 0) +
+                      (job.break_even_worksheet?.rejection?.length ?? 0) +
+                      (job.break_even_worksheet?.output?.length ?? 0)
+                  )
+                }
               />
             ) : null}
           </div>
@@ -2489,6 +2497,14 @@ export default function ProcessingJobPage() {
                 batches={activeProcessingBatches(allBatches)}
                 onBreakEven={() => setBreakEvenOpen(true)}
                 breakEvenPerKg={job.break_even_per_kg}
+                breakEvenClickable={
+                  (job.break_even_per_kg != null && job.break_even_per_kg !== "") ||
+                  Boolean(
+                    (job.break_even_worksheet?.input?.length ?? 0) +
+                      (job.break_even_worksheet?.rejection?.length ?? 0) +
+                      (job.break_even_worksheet?.output?.length ?? 0)
+                  )
+                }
               />
             </div>
           </div>
@@ -2743,11 +2759,13 @@ function SummaryMetricRow({
   value,
   entryCount,
   tone = "neutral",
+  onClick,
 }: {
   label: string;
   value: string;
   entryCount?: number;
   tone?: "neutral" | "primary" | "success" | "warning" | "muted";
+  onClick?: () => void;
 }) {
   const toneClass = {
     neutral: "border-line/70 bg-surface/70",
@@ -2762,12 +2780,22 @@ function SummaryMetricRow({
       <span className="truncate whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-ink-muted">
         {label}
       </span>
-      <span className="v2-mono break-words text-sm font-bold leading-snug text-ink">
-        {value}
-        {entryCount != null && entryCount > 0 ? (
-          <span className="ml-1.5 text-sm font-semibold text-ink-muted">({entryCount})</span>
-        ) : null}
-      </span>
+      {onClick ? (
+        <button
+          type="button"
+          onClick={onClick}
+          className="v2-mono break-words text-left text-sm font-bold leading-snug text-primary-800 underline decoration-primary-300 underline-offset-2 hover:text-primary-950 dark:text-primary-100"
+        >
+          {value}
+        </button>
+      ) : (
+        <span className="v2-mono break-words text-sm font-bold leading-snug text-ink">
+          {value}
+          {entryCount != null && entryCount > 0 ? (
+            <span className="ml-1.5 text-sm font-semibold text-ink-muted">({entryCount})</span>
+          ) : null}
+        </span>
+      )}
     </div>
   );
 }
@@ -2927,10 +2955,14 @@ function SummarySidebarBody({
   summary,
   batches,
   breakEvenPerKg,
+  breakEvenClickable,
+  onBreakEven,
 }: {
   summary: ProcessingJobSummary;
   batches: ProcessingBatch[];
   breakEvenPerKg?: string | null;
+  breakEvenClickable?: boolean;
+  onBreakEven?: () => void;
 }) {
   const counts = computeProcessingEntryCounts(batches);
   const outputLinesByBrand = computeOutputLineCountsByBrand(batches);
@@ -3065,6 +3097,7 @@ function SummarySidebarBody({
               : "—"
           }
           tone={breakEvenPerKg != null && breakEvenPerKg !== "" ? "primary" : "muted"}
+          onClick={breakEvenClickable ? onBreakEven : undefined}
         />
       </div>
     </div>
@@ -3078,6 +3111,7 @@ function SummarySidebar({
   layout = "both",
   onBreakEven,
   breakEvenPerKg,
+  breakEvenClickable,
 }: {
   summary: ProcessingJobSummary;
   massBalance: ReturnType<typeof computeMassBalance>;
@@ -3085,6 +3119,7 @@ function SummarySidebar({
   layout?: "mobile" | "desktop" | "both";
   onBreakEven?: () => void;
   breakEvenPerKg?: string | null;
+  breakEvenClickable?: boolean;
 }) {
   const warn = massBalance.allowanceRemainingKg < 0;
 
@@ -3134,7 +3169,13 @@ function SummarySidebar({
   );
 
   const body = (
-    <SummarySidebarBody summary={summary} batches={batches} breakEvenPerKg={breakEvenPerKg} />
+    <SummarySidebarBody
+      summary={summary}
+      batches={batches}
+      breakEvenPerKg={breakEvenPerKg}
+      breakEvenClickable={breakEvenClickable}
+      onBreakEven={onBreakEven}
+    />
   );
 
   return (

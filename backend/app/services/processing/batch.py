@@ -145,14 +145,26 @@ REINSTATE_OPEN_EXISTS_MSG = (
 
 
 def set_break_even_per_kg(
-    db: Session, job_id: int, *, company_id: int, break_even_per_kg: Decimal | None
+    db: Session,
+    job_id: int,
+    *,
+    company_id: int,
+    break_even_per_kg: Decimal | None = None,
+    worksheet: dict | None = None,
+    replace_worksheet: bool = False,
 ) -> ProcessingJob:
-    """Save the last confirmed break-even ₹/kg. Does not touch stock or batches."""
+    """Save the last confirmed break-even ₹/kg and, when sent, the worksheet lines.
+
+    Does not touch stock or batches. Jobs saved before the worksheet column keep
+    their number and a null worksheet until the user saves lines.
+    """
     job = _processing.load_processing_job(db, job_id, company_id=company_id)
     if break_even_per_kg is None:
         job.break_even_per_kg = None
     else:
         job.break_even_per_kg = Decimal(str(break_even_per_kg)).quantize(Decimal("0.0001"))
+    if replace_worksheet:
+        job.break_even_worksheet = worksheet
     db.commit()
     return _processing.load_processing_job(db, job.id, company_id=company_id)
 

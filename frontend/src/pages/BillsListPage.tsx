@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AlertCircle,
@@ -48,6 +48,7 @@ import BillBagsKgHover from "../components/bills/BillBagsKgHover";
 import BillDetailDialog from "../components/bills/BillDetailDialog";
 import PaginationBar from "../components/ui/PaginationBar";
 import { cn } from "../lib/cn";
+import { readBillsListPlace, writeBillsListPlace, type BillsListPlace } from "../lib/billsListPlace";
 
 function groupBillsByDate(bills: BillListItem[]): { date: string; bills: BillListItem[] }[] {
   const map = new Map<string, BillListItem[]>();
@@ -167,7 +168,10 @@ function BillMobileCard({
   const final = bill.final_payable ?? bill.grand_total;
 
   return (
-    <Card className="overflow-hidden border-line/80 transition-shadow hover:shadow-soft">
+    <Card
+      data-bill-row={String(bill.id)}
+      className="overflow-hidden border-line/80 transition-shadow hover:shadow-soft"
+    >
       <CardBody className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -219,21 +223,41 @@ function BillMobileCard({
   );
 }
 
+function visibleBillRow(billId: number): HTMLElement | null {
+  const nodes = document.querySelectorAll<HTMLElement>(`[data-bill-row="${billId}"]`);
+  for (const node of nodes) {
+    if (node.getClientRects().length > 0) return node;
+  }
+  return nodes[0] ?? null;
+}
+
 export default function BillsListPage({ billType }: { billType: "sales" | "purchase" }) {
   const navigate = useNavigate();
-  const [rows, setRows] = useState<BillListItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [offset, setOffset] = useState(0);
-  const [summary, setSummary] = useState<BillsPage["summary"] | null>(null);
-  const [paymentStatusFilter, setPaymentStatusFilter] = useState<PaymentStatusFilter>("all");
-  const [deliveryStatusFilter, setDeliveryStatusFilter] = useState<DeliveryStatusFilter>("all");
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [productId, setProductId] = useState<number | null>(null);
+  const savedPlace = useRef(readBillsListPlace(billType));
+  const restoreView = savedPlace.current != null && !savedPlace.current.refresh;
+  const [rows, setRows] = useState<BillListItem[]>(restoreView ? savedPlace.current!.rows : []);
+  const [total, setTotal] = useState(restoreView ? savedPlace.current!.total : 0);
+  const [offset, setOffset] = useState(savedPlace.current?.offset ?? 0);
+  const [summary, setSummary] = useState<BillsPage["summary"] | null>(
+    restoreView ? savedPlace.current!.summary : null
+  );
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<PaymentStatusFilter>(
+    savedPlace.current?.paymentStatus ?? "all"
+  );
+  const [deliveryStatusFilter, setDeliveryStatusFilter] = useState<DeliveryStatusFilter>(
+    savedPlace.current?.deliveryStatus ?? "all"
+  );
+  const [search, setSearch] = useState(savedPlace.current?.search ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(savedPlace.current?.search ?? "");
+  const [dateFrom, setDateFrom] = useState(savedPlace.current?.dateFrom ?? "");
+  const [dateTo, setDateTo] = useState(savedPlace.current?.dateTo ?? "");
+  const [productId, setProductId] = useState<number | null>(savedPlace.current?.productId ?? null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!restoreView);
+  const scrollYRef = useRef(savedPlace.current?.scrollY ?? 0);
+  const acceptScrollRef = useRef(!savedPlace.current);
+  const skipLoadRef = useRef(restoreView);
+  const didRestoreScroll = useRef(false);
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);
   const [detailBillId, setDetailBillId] = useState<number | null>(null);
   const limit = DEFAULT_PAGE_LIMIT;
@@ -275,13 +299,113 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
       .finally(() => setLoading(false));
   }, [billType, limit, offset, paymentStatusFilter, deliveryStatusFilter, debouncedSearch, dateFrom, dateTo, productId]);
 
+  const snapshot = useCallback(
+    (patch?: Partial<BillsListPlace>) => {
+      const prev = readBillsListPlace(billType);
+      writeBillsListPlace(billType, {
+        offset,
+        scrollY: scrollYRef.current,
+        billId: patch?.billId ?? prev?.billId ?? null,
+        paymentStatus: paymentStatusFilter,
+        deliveryStatus: deliveryStatusFilter,
+        search: debouncedSearch,
+        dateFrom,
+        dateTo,
+        productId,
+        refresh: patch?.refresh ?? prev?.refresh ?? false,
+        rows,
+        total,
+        summary,
+        ...patch,
+        scrollY: patch?.scrollY ?? scrollYRef.current,
+      });
+    },
+    [
+      billType,
+      offset,
+      paymentStatusFilter,
+      deliveryStatusFilter,
+      debouncedSearch,
+      dateFrom,
+      dateTo,
+      productId,
+      rows,
+      total,
+      summary,
+    ]
+  );
+
+  const openBill = (billId: number, path: string) => {
+    scrollYRef.current = window.scrollY;
+    acceptScrollRef.current = false;
+    snapshot({ billId, scrollY: window.scrollY, refresh: false });
+    navigate(path);
+  };
+
   useEffect(() => {
+    const onScroll = () => {
+      if (!acceptScrollRef.current) return;
+      scrollYRef.current = window.scrollY;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      snapshot();
+    };
+  }, [snapshot]);
+
+  useEffect(() => {
+    if (skipLoadRef.current) {
+      skipLoadRef.current = false;
+      return;
+    }
     load();
   }, [load]);
 
+  const filtersReady = useRef(false);
   useEffect(() => {
+    if (!filtersReady.current) {
+      filtersReady.current = true;
+      return;
+    }
     setOffset(0);
-  }, [billType, paymentStatusFilter, deliveryStatusFilter, debouncedSearch, dateFrom, dateTo, productId]);
+  }, [paymentStatusFilter, deliveryStatusFilter, debouncedSearch, dateFrom, dateTo, productId]);
+
+  useLayoutEffect(() => {
+    if (loading || didRestoreScroll.current) return;
+    const place = savedPlace.current;
+    if (!place) {
+      acceptScrollRef.current = true;
+      didRestoreScroll.current = true;
+      return;
+    }
+    didRestoreScroll.current = true;
+    window.scrollTo(0, place.scrollY);
+    if (place.billId != null) {
+      const row = visibleBillRow(place.billId);
+      if (row) {
+        const rect = row.getBoundingClientRect();
+        if (rect.top < 72 || rect.bottom > window.innerHeight - 24) {
+          row.scrollIntoView({ block: "center" });
+        }
+      }
+    }
+    scrollYRef.current = window.scrollY;
+    acceptScrollRef.current = true;
+    if (place.refresh) {
+      writeBillsListPlace(billType, {
+        ...place,
+        refresh: false,
+        rows,
+        total,
+        summary,
+        offset,
+      });
+    }
+  }, [loading, rows, billType, total, summary, offset]);
 
   const finalPayable = (b: BillListItem) => b.final_payable ?? b.grand_total;
 
@@ -393,9 +517,9 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
         return (
           <BillActions
             due={due}
-            onView={() => navigate(`${base}/${b.id}`)}
-            onEdit={() => navigate(`${base}/${b.id}/edit`)}
-            onPay={() => navigate(`${base}/${b.id}/payment`)}
+            onView={() => openBill(b.id, `${base}/${b.id}`)}
+            onEdit={() => openBill(b.id, `${base}/${b.id}/edit`)}
+            onPay={() => openBill(b.id, `${base}/${b.id}/payment`)}
           />
         );
       },
@@ -660,9 +784,9 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
                             base={base}
                             theme={theme}
                             isSales={isSales}
-                            onView={() => navigate(`${base}/${b.id}`)}
-                            onEdit={() => navigate(`${base}/${b.id}/edit`)}
-                            onPay={() => navigate(`${base}/${b.id}/payment`)}
+                            onView={() => openBill(b.id, `${base}/${b.id}`)}
+                            onEdit={() => openBill(b.id, `${base}/${b.id}/edit`)}
+                            onPay={() => openBill(b.id, `${base}/${b.id}/payment`)}
                             onOpenBill={() => setDetailBillId(b.id)}
                           />
                         ))}
@@ -730,6 +854,7 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
                           columns={columns}
                           rows={dayBills}
                           rowKey={(b) => b.id}
+                          rowDomId={(b) => String(b.id)}
                           zebra
                           stickyHeader={false}
                           headerClassName={theme.tableHeader}
@@ -786,7 +911,7 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
         billType={billType}
         listItem={detailListItem}
         onClose={() => setDetailBillId(null)}
-        onChanged={load}
+        onOpenPage={(id, path) => openBill(id, path)}
       />
 
       <Link

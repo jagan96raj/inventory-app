@@ -85,7 +85,6 @@
       <div class="status" id="status" aria-live="polite"></div>
     </main>
     <script>
-      const { ipcRenderer } = require("electron");
       const btn = document.getElementById("retry");
       const status = document.getElementById("status");
 
@@ -93,7 +92,7 @@
         btn.disabled = true;
         status.textContent = "Checking connection…";
         try {
-          const ok = await ipcRenderer.invoke("retry-online");
+          const ok = await window.inventoryDesktop.retryOnline();
           if (!ok) status.textContent = "Still offline. Check internet and retry.";
         } catch {
           status.textContent = "Still offline. Check internet and retry.";

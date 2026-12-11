@@ -1,8 +1,22 @@
 # Manual test plan
 
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
-**Last updated:** 23 Nov 2026 — covers Spec v5.4 through **v17.3.36**; backend v12.21 + v12.22  
+**Last updated:** 11 Dec 2026 — covers Spec v5.4 through **v17.3.37**; backend v12.21 + v12.22  
 **Full spec:** `REQUIREMENTS.md` · Desktop: `inventory-app-SPEC.md.txt` · Local: `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt` · Repo: `inventory-app-SPEC.md.txt`
+
+## v17.3.37 — Bills list place, desktop saved login, break-even worksheet
+
+1. Sales bills: scroll down, open a bill in the dialog, close it. Same page, filters, and row. Open the full page, Back. Still the same row. No jump to the top.
+2. Edit that bill and save, or record a payment, or void. Return to the list: amount or status has updated, and the list is still on that page near that row, not page 1.
+3. Repeat on purchase bills.
+4. Apply Alembic **065** (`alembic upgrade head`). On a processing job, open **Break even**, enter Input and Salable output, Save. Snapshot shows **Break-even / kg**. Click that number: the same lines open read-only. **Edit**, change a price, Save: the snapshot number updates. Stock and batches are unchanged.
+5. A job that already had only a ₹/kg (no worksheet): click the number. The page shows that number and says the old lines were not saved. Edit and save stores lines.
+6. Salable output kg 0 shows “—”. Empty rejection counts as ₹0. The type dropdown includes fresh input, finished output, powder, waste, and misc when those have kg. The only balance type is **Remaining unclean balance** (100 kg returned and 80 kg reused → 20 kg). Balance return and Reprocess are not separate choices.
+7. Rebuild and install the desktop app: `cd desktop-shell && npm run dist`, then run the new NSIS .exe (not an old install).
+8. Sign in once at `https://app.rajagro.org` inside the .exe. Accept **Save login**. Quit the app. Open it again: the login email and password fields are filled. Sign-in still works.
+9. On the login page, **Forget saved login** clears the fields. Quit and reopen: fields are empty and the app asks again after the next successful sign-in.
+10. Choose **Not now**: quit and sign in again with the same email and password — no second prompt. The password is not in the git repo or in a plain-text file.
+11. Open the same site in Chrome, Edge, or Safari: no desktop save prompt and no Forget button. Website login behavior is unchanged.
 
 ## v17.3.36 — Cash book, open-job, dashboard, break-even colours, reinstate/history, delivery billed date, fulfillment audit log
 

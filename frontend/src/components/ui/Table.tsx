@@ -26,6 +26,7 @@ type Props<T> = {
   onRowClick?: (row: T, index: number) => void;
   className?: string;
   headerClassName?: string;
+  rowDomId?: (row: T, index: number) => string | undefined;
 };
 
 export default function Table<T>({
@@ -42,6 +43,7 @@ export default function Table<T>({
   onRowClick,
   className,
   headerClassName,
+  rowDomId,
 }: Props<T>) {
   const alignClass = (a?: Column<T>["align"]) =>
     a === "right" ? "text-right" : a === "center" ? "text-center" : "text-left";
@@ -100,6 +102,7 @@ export default function Table<T>({
                     {rows.map((row, idx) => (
                       <tr
                         key={rowKey(row, idx)}
+                        data-bill-row={rowDomId?.(row, idx)}
                         onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
                         className={cn(
                           "border-b border-line/70 last:border-0 transition-colors",

@@ -632,6 +632,11 @@ export type ProcessingJob = {
   status: "open" | "completed";
   is_open_inactive?: boolean;
   break_even_per_kg?: string | null;
+  break_even_worksheet?: {
+    input?: { type_id: string; kg: string; price: string }[];
+    rejection?: { type_id: string; kg: string; price: string }[];
+    output?: { type_id: string; kg: string }[];
+  } | null;
   opened_at: string;
   completed_at: string | null;
   batches?: ProcessingBatch[];

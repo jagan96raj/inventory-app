@@ -363,6 +363,7 @@ def serialize_processing_job(
         "status": row.status.value,
         "is_open_inactive": bool(row.is_open_inactive),
         "break_even_per_kg": row.break_even_per_kg,
+        "break_even_worksheet": row.break_even_worksheet,
         "opened_at": row.opened_at,
         "completed_at": row.completed_at,
         "batches": batches,
