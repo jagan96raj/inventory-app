@@ -1,7 +1,7 @@
 # Inventory & Billing — Requirements (Snapshot)
 
 **Last updated:** 11 Dec 2026
-**Spec range:** v5 (bills / payments / edit) through **v17.3.38** (bills list place ignores a blank snapshot; v17.3.37 keeps place on view, desktop saved login, break-even worksheet; v17.3.36 UI polish); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
+**Spec range:** v5 (bills / payments / edit) through **v17.3.39** (bills list always loads the current page; v17.3.38 ignores a blank snapshot; v17.3.37 keeps place on view, desktop saved login, break-even worksheet; v17.3.36 UI polish); inventory **v14.2.1**; money accounts **v17.2.0–v17.2.4**; backend **v12.21** + **v12.22** amendments
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
 **Local snapshot:** `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt`  
 **Desktop copy:** `C:\Users\Jagan Raj\Desktop\Inventory and Billing AI\inventory-app-SPEC.md.txt`  
@@ -9,6 +9,7 @@
 **Manual tests:** `TEST_PLAN.md`
 
 ## Changelog
+- **v17.3.39** — **Bills list always loads the current page.** Sales and purchase lists fetch from the API every time they open, including a browser refresh and Back from a bill. Saved rows in `v17.billsList.place.sales` / `.purchase` are not shown and do not skip that fetch, so Paid / Unpaid and Not delivered / Delivered match the server after a payment void, a delivery, a receive, a return, or a fulfillment void. Offset, filters, scroll, and the opened bill are restored after the fetch, so a view (dialog close or full page then Back) does not jump to the top. A saved place with no rows still cannot block the fetch or show a blank list. **Create** returns to that bill type’s list on page 1 at the top and refetches, so the new bill is the first row, and does not open the bill. **Edit, pay, or void** from the bill refetch the same page and stay near that row. No bill math, stock, payment-rule, or Alembic changes. See **Spec v17.3.39** below.
 - **v17.3.38** — **Bills list place does not restore a blank page.** A saved sales or purchase place (`v17.billsList.place.sales` / `.purchase`) is used only when it has rows, or a real offset that is not a stale empty write. If the saved place has no rows, the list always loads from the API. An empty snapshot is not written over a snapshot that already has rows unless the API has confirmed there are zero bills. View still does not jump to the top. Edit, pay, or void still refreshes on the same page, near the same row. No bill math, stock, or payment-rule changes. See **Spec v17.3.38** below.
 - **v17.3.37** — (1) **Bills list keeps your place.** Sales and purchase lists: closing the bill dialog or going Back from the full bill page does not reload and does not jump to the top. Page, filters, and scroll stay. After edit, pay, or void, the list refreshes amounts and status but stays on the same page and near the same row. No bill math, stock, or payment-rule changes. (2) Windows desktop shell only: after a successful password sign-in in the .exe, ask once to save the email and password with Electron `safeStorage` (Windows DPAPI). Next launch fills the login fields. **Forget saved login** clears them. Browsers are unchanged. Rebuild: `cd desktop-shell && npm run dist`. No Lightsail deploy. (2) Processing **Break even** worksheet can be reopened: the snapshot ₹/kg is clickable and opens the same page read-only, filled with the saved Input, Salable rejection, and Salable output lines. **Edit** unlocks the fields. Save recalculates `(Input amounts − Rejection amounts) / Salable output kg` and stores both the lines (`break_even_worksheet` JSON, Alembic **065**) and the snapshot ₹/kg. Type list keeps fresh input, finished output, powder, waste, and misc, and offers **only** **Remaining unclean balance** = max(0, balance return kg − balance reprocess kg) — not separate Balance return or Reprocess totals (100 kg returned and 80 kg reused → 20 kg). Empty rejection = ₹0. Zero salable kg = “—”. Jobs that already have a number but no lines say the old lines were not saved. No stock, batch, mass-balance, or void changes. See **Spec v17.3.37** below.
 - **v17.3.36** — UI polish only (display). No stock, void rules, filter math, or calculation changes. (1) **Cash book notes:** truncated one-line ellipsis; click expands/collapses in place. No “View note” button. (2) **Open processing job** footer: Cancel | Open job horizontal. (3) **Dashboard collapse chevron** vertically centered; `localStorage` unchanged. (4) **Break even:** used lines green / unused amber; each type once. (5) **Reinstate / processing history** layout polish (Output kg one line; Actions reserved). (6) **Delivery / return dialog** shows **Billed** date next to bill number (`bill_date` on line detail — display only). (7) **Fulfillment audit log:** Event badges stay one line; **Status** column removed (no Active/Voided status column). Status filter still available. (8) Processing snapshot: no **Powder** header badge. See **Spec v17.3.36** below.
@@ -3410,6 +3411,21 @@ No migrations. No business rule changes. `submit_batch` / `complete_job` accept 
 **Ops (Lightsail):** Postgres must be the Compose service `db` (override `POSTGRES_COMPOSE_SERVICE`). `pg_dump` is the image binary (`postgres:16-alpine`). The API process user must be able to run `docker compose exec` and `docker compose cp` against that project. No Alembic migration.
 
 **Unchanged:** Daily scheduled backups (v16.0.8); no in-app restore.
+
+## Spec v17.3.39 — Bills list always loads the current page
+
+**Goal:** The sales and purchase bills lists show the server’s current amount and status every time they open, and still put you back on the same page and row after you look at a bill. A newly created bill shows at the top of page 1.
+
+### What changed
+- Opening the list, refreshing the browser, closing the bill dialog, or going Back from the full bill page always fetches that page from the API. A saved copy of the rows is not the list you see, and it does not skip the fetch.
+- `sessionStorage` (`v17.billsList.place.sales` / `.purchase`) still remembers offset, filters, scroll, and the bill you opened. Those are applied after the fetch, so a view does not jump to the top.
+- A saved place with no rows does not block the fetch and does not leave the list blank (v17.3.38). An empty write still cannot replace a snapshot that already has rows unless the API confirmed there are zero bills.
+- **Create** only: return to that bill type’s list on page 1 at the top and refetch. Do not open the new bill. The new bill is the first row.
+- **Edit, pay, or void** from the bill: refetch the same page and stay near that row, with the new amount and status.
+
+### What did not change
+- Bill totals, stock movement, and how payments are recorded.
+- No Alembic migration.
 
 ## Spec v17.3.38 — Bills list place does not restore a blank page
 

@@ -28,7 +28,7 @@ import {
   type MasterComboOption,
 } from "../lib/masterSearch";
 import { deliveryStatusLabel, statusBadgeClass } from "../lib/statusLabels";
-import { markBillsListStale } from "../lib/billsListPlace";
+import { markBillsListStale, resetBillsListToTop } from "../lib/billsListPlace";
 import { stockRow, type StockAtLocation, filterStockForOwner, jobWorkCustodiansAtLocation, stockOwnerFilter } from "../lib/stockAtLocation";
 import PageHeader from "../components/ui/PageHeader";
 import V13Button from "../components/ui/Button";
@@ -516,7 +516,7 @@ export default function BillFormPage({
       headers: idempotencyHeadersOptionalAuth(idemKey(), authorizationPassword),
     });
     clearIdemKey();
-    markBillsListStale(billType);
+    resetBillsListToTop(billType);
     navigate(listPath);
   };
 

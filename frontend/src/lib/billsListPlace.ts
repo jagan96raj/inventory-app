@@ -51,14 +51,10 @@ function readStored(billType: "sales" | "purchase"): BillsListPlace | null {
   }
 }
 
-/** Saved page has rows and is not waiting on an edit, pay, or void refresh. */
-export function billsListPlaceSkipsFetch(place: BillsListPlace | null): boolean {
-  return !!place && place.rows.length > 0 && !place.refresh;
-}
-
 /**
- * A place is usable when it has rows, a real offset, or a confirmed empty fetch.
- * An unloaded `rows: []` write at offset 0 is ignored so the next visit hits the API.
+ * Position to restore (offset, filters, scroll, bill). Rows in storage are not
+ * the list: the page always refetches. An unloaded `rows: []` write at offset 0
+ * is ignored so it cannot block that fetch or show a blank list.
  */
 export function readBillsListPlace(billType: "sales" | "purchase"): BillsListPlace | null {
   const place = readStored(billType);
@@ -89,7 +85,25 @@ export function writeBillsListPlace(billType: "sales" | "purchase", place: Bills
   }
 }
 
-/** Next visit to the list should refetch, keeping page, filters, and scroll. */
+/**
+ * After a new bill is created, the next list open is page 1 at the top.
+ * Keeps the saved rows so an empty write cannot drop a real page, but the list
+ * does not render those rows — it refetches.
+ */
+export function resetBillsListToTop(billType: "sales" | "purchase") {
+  const place = readStored(billType);
+  if (!place) return;
+  writeBillsListPlace(billType, {
+    ...place,
+    offset: 0,
+    scrollY: 0,
+    billId: null,
+    refresh: false,
+    loaded: place.loaded || place.rows.length > 0,
+  });
+}
+
+/** Next visit keeps page, filters, and scroll. The list still refetches. */
 export function markBillsListStale(billType: "sales" | "purchase") {
   const place = readStored(billType);
   if (!place) return;

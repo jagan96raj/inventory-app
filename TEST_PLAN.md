@@ -1,8 +1,15 @@
 # Manual test plan
 
 **Project:** `C:\Users\Jagan Raj\Projects\inventory-app`  
-**Last updated:** 11 Dec 2026 — covers Spec v5.4 through **v17.3.38**; backend v12.21 + v12.22  
+**Last updated:** 11 Dec 2026 — covers Spec v5.4 through **v17.3.39**; backend v12.21 + v12.22  
 **Full spec:** `REQUIREMENTS.md` · Desktop: `inventory-app-SPEC.md.txt` · Local: `C:\Users\Jagan Raj\inventory-app-SPEC.md.txt` · Repo: `inventory-app-SPEC.md.txt`
+
+## v17.3.39 — Bills list always loads the current page
+
+1. Sales bills: scroll down, note a bill’s Paid / Unpaid and delivery status. Refresh the browser, and also open the bill and come back (dialog close, and full page then Back). The list shows the server status, on the same page, near that row — not the top.
+2. Void a payment on Payments, or deliver / receive / return, or void a fulfillment line on the audit log. Open the bills list: amount and status match the server.
+3. Create a bill and save. You land on that bill type’s list at page 1 at the top, with the new bill first. The bill page does not open.
+4. Edit a bill and save, or record a payment, or void, from that bill. The list refetches the same page, stays near that row, and shows the new amount or status. Repeat on purchase bills.
 
 ## v17.3.38 — Bills list place does not restore a blank page
 

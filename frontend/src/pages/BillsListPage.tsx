@@ -48,12 +48,7 @@ import BillBagsKgHover from "../components/bills/BillBagsKgHover";
 import BillDetailDialog from "../components/bills/BillDetailDialog";
 import PaginationBar from "../components/ui/PaginationBar";
 import { cn } from "../lib/cn";
-import {
-  billsListPlaceSkipsFetch,
-  readBillsListPlace,
-  writeBillsListPlace,
-  type BillsListPlace,
-} from "../lib/billsListPlace";
+import { readBillsListPlace, writeBillsListPlace, type BillsListPlace } from "../lib/billsListPlace";
 
 function groupBillsByDate(bills: BillListItem[]): { date: string; bills: BillListItem[] }[] {
   const map = new Map<string, BillListItem[]>();
@@ -239,14 +234,10 @@ function visibleBillRow(billId: number): HTMLElement | null {
 export default function BillsListPage({ billType }: { billType: "sales" | "purchase" }) {
   const navigate = useNavigate();
   const savedPlace = useRef(readBillsListPlace(billType));
-  const cachedRows = savedPlace.current?.rows.length ? savedPlace.current.rows : [];
-  const restoreView = billsListPlaceSkipsFetch(savedPlace.current);
-  const [rows, setRows] = useState<BillListItem[]>(cachedRows);
-  const [total, setTotal] = useState(cachedRows.length > 0 ? savedPlace.current!.total : 0);
+  const [rows, setRows] = useState<BillListItem[]>([]);
+  const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(savedPlace.current?.offset ?? 0);
-  const [summary, setSummary] = useState<BillsPage["summary"] | null>(
-    cachedRows.length > 0 ? savedPlace.current!.summary : null
-  );
+  const [summary, setSummary] = useState<BillsPage["summary"] | null>(null);
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<PaymentStatusFilter>(
     savedPlace.current?.paymentStatus ?? "all"
   );
@@ -259,14 +250,13 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
   const [dateTo, setDateTo] = useState(savedPlace.current?.dateTo ?? "");
   const [productId, setProductId] = useState<number | null>(savedPlace.current?.productId ?? null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(cachedRows.length === 0);
+  const [loading, setLoading] = useState(true);
   const scrollYRef = useRef(savedPlace.current?.scrollY ?? 0);
   const acceptScrollRef = useRef(savedPlace.current == null);
-  const skipLoadRef = useRef(restoreView);
   const didRestoreScroll = useRef(false);
-  const fetchedRef = useRef(cachedRows.length > 0);
+  const fetchedRef = useRef(false);
   const loadGen = useRef(0);
-  const rowsRef = useRef(cachedRows);
+  const rowsRef = useRef<BillListItem[]>([]);
   const totalRef = useRef(total);
   const summaryRef = useRef(summary);
   rowsRef.current = rows;
@@ -289,58 +279,61 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
     return () => window.clearTimeout(t);
   }, [search]);
 
-  const load = useCallback(() => {
-    const gen = ++loadGen.current;
-    if (rowsRef.current.length === 0) setLoading(true);
-    const params = new URLSearchParams({
-      bill_type: billType,
-      limit: String(limit),
-      offset: String(offset),
-    });
-    if (paymentStatusFilter !== "all") params.set("payment_status", paymentStatusFilter);
-    if (deliveryStatusFilter !== "all") params.set("delivery_status", deliveryStatusFilter);
-    if (debouncedSearch) params.set("search", debouncedSearch);
-    if (dateFrom) params.set("date_from", dateFrom);
-    if (dateTo) params.set("date_to", dateTo);
-    if (productId != null) params.set("product_id", String(productId));
-    const requestedOffset = offset;
-    api
-      .get<BillsPage>(`/api/bills?${params}`)
-      .then((page) => {
-        if (gen !== loadGen.current) return;
-        rowsRef.current = page.items;
-        totalRef.current = page.total;
-        summaryRef.current = page.summary;
-        fetchedRef.current = true;
-        setRows(page.items);
-        setTotal(page.total);
-        setSummary(page.summary);
-        const prev = readBillsListPlace(billType);
-        writeBillsListPlace(billType, {
-          offset: requestedOffset,
-          scrollY: scrollYRef.current,
-          billId: prev?.billId ?? savedPlace.current?.billId ?? null,
-          paymentStatus: paymentStatusFilter,
-          deliveryStatus: deliveryStatusFilter,
-          search: debouncedSearch,
-          dateFrom,
-          dateTo,
-          productId,
-          refresh: false,
-          loaded: true,
-          rows: page.items,
-          total: page.total,
-          summary: page.summary,
-        });
-      })
-      .catch((e) => {
-        if (gen !== loadGen.current) return;
-        setError(e.message);
-      })
-      .finally(() => {
-        if (gen === loadGen.current) setLoading(false);
+  const load = useCallback(
+    (opts?: { keepVisible?: boolean }) => {
+      const gen = ++loadGen.current;
+      if (!opts?.keepVisible || rowsRef.current.length === 0) setLoading(true);
+      const params = new URLSearchParams({
+        bill_type: billType,
+        limit: String(limit),
+        offset: String(offset),
       });
-  }, [billType, limit, offset, paymentStatusFilter, deliveryStatusFilter, debouncedSearch, dateFrom, dateTo, productId]);
+      if (paymentStatusFilter !== "all") params.set("payment_status", paymentStatusFilter);
+      if (deliveryStatusFilter !== "all") params.set("delivery_status", deliveryStatusFilter);
+      if (debouncedSearch) params.set("search", debouncedSearch);
+      if (dateFrom) params.set("date_from", dateFrom);
+      if (dateTo) params.set("date_to", dateTo);
+      if (productId != null) params.set("product_id", String(productId));
+      const requestedOffset = offset;
+      api
+        .get<BillsPage>(`/api/bills?${params}`)
+        .then((page) => {
+          if (gen !== loadGen.current) return;
+          rowsRef.current = page.items;
+          totalRef.current = page.total;
+          summaryRef.current = page.summary;
+          fetchedRef.current = true;
+          setRows(page.items);
+          setTotal(page.total);
+          setSummary(page.summary);
+          const prev = readBillsListPlace(billType);
+          writeBillsListPlace(billType, {
+            offset: requestedOffset,
+            scrollY: scrollYRef.current,
+            billId: prev?.billId ?? savedPlace.current?.billId ?? null,
+            paymentStatus: paymentStatusFilter,
+            deliveryStatus: deliveryStatusFilter,
+            search: debouncedSearch,
+            dateFrom,
+            dateTo,
+            productId,
+            refresh: false,
+            loaded: true,
+            rows: page.items,
+            total: page.total,
+            summary: page.summary,
+          });
+        })
+        .catch((e) => {
+          if (gen !== loadGen.current) return;
+          setError(e.message);
+        })
+        .finally(() => {
+          if (gen === loadGen.current) setLoading(false);
+        });
+    },
+    [billType, limit, offset, paymentStatusFilter, deliveryStatusFilter, debouncedSearch, dateFrom, dateTo, productId]
+  );
 
   const snapshot = useCallback(
     (patch?: Partial<BillsListPlace>) => {
@@ -401,10 +394,6 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
   }, []);
 
   useEffect(() => {
-    if (skipLoadRef.current) {
-      skipLoadRef.current = false;
-      return;
-    }
     load();
   }, [load]);
 
@@ -943,7 +932,10 @@ export default function BillsListPage({ billType }: { billType: "sales" | "purch
         billId={detailBillId}
         billType={billType}
         listItem={detailListItem}
-        onClose={() => setDetailBillId(null)}
+        onClose={() => {
+          setDetailBillId(null);
+          load({ keepVisible: true });
+        }}
         onOpenPage={(id, path) => openBill(id, path)}
       />
 
